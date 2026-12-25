@@ -1,4 +1,4 @@
-const { it, describe } = require('mocha')
+const { it, describe } = require('node:test')
 const series = require('run-series')
 const Router = require('..')
 const utils = require('./support/utils')
@@ -32,11 +32,11 @@ describe('Router', function () {
       assert.throws(router.param.bind(router, 'id', 42), /argument fn must be a function/)
     })
 
-    it('should map logic for a path param', function (done) {
+    it('should map logic for a path param', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('id', function parseId (req, res, next, val) {
+      router.param('id', function parseId(req, res, next, val) {
         req.params.id = Number(val)
         next()
       })
@@ -46,30 +46,29 @@ describe('Router', function () {
         res.end('get user ' + req.params.id)
       })
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/user/2')
-            .expect(200, 'get user 2', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/user/bob')
-            .expect(200, 'get user NaN', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/user/2').expect(200, 'get user 2', cb)
+          },
+          function (cb) {
+            request(server).get('/user/bob').expect(200, 'get user NaN', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should allow chaining', function (done) {
+    it('should allow chaining', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('id', function parseId (req, res, next, val) {
+      router.param('id', function parseId(req, res, next, val) {
         req.params.id = Number(val)
         next()
       })
 
-      router.param('id', function parseId (req, res, next, val) {
+      router.param('id', function parseId(req, res, next, val) {
         req.itemId = Number(val)
         next()
       })
@@ -79,16 +78,14 @@ describe('Router', function () {
         res.end('get user ' + req.params.id + ' (' + req.itemId + ')')
       })
 
-      request(server)
-        .get('/user/2')
-        .expect(200, 'get user 2 (2)', done)
+      request(server).get('/user/2').expect(200, 'get user 2 (2)', done)
     })
 
-    it('should automatically decode path value', function (done) {
+    it('should automatically decode path value', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('user', function parseUser (req, res, next, user) {
+      router.param('user', function parseUser(req, res, next, user) {
         req.user = user
         next()
       })
@@ -98,16 +95,14 @@ describe('Router', function () {
         res.end('get user ' + req.params.id)
       })
 
-      request(server)
-        .get('/user/%22bob%2Frobert%22')
-        .expect('get user "bob/robert"', done)
+      request(server).get('/user/%22bob%2Frobert%22').expect('get user "bob/robert"', done)
     })
 
-    it('should 400 on invalid path value', function (done) {
+    it('should 400 on invalid path value', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('user', function parseUser (req, res, next, user) {
+      router.param('user', function parseUser(req, res, next, user) {
         req.user = user
         next()
       })
@@ -122,59 +117,56 @@ describe('Router', function () {
         .expect(400, /URIError: Failed to decode param/, done)
     })
 
-    it('should expose statusCode to error handlers for invalid path values', function (done) {
+    it('should expose statusCode to error handlers for invalid path values', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.get('/user/:id', createHitHandle(1))
 
-      router.use(function handleError (err, req, res, next) {
+      router.use(function handleError(err, req, res, next) {
         res.statusCode = err.statusCode || 500
         res.end(err.message)
       })
 
-      request(server)
-        .get('/user/%Z')
-        .expect(shouldNotHitHandle(1))
-        .expect(400, "Failed to decode param '%Z'", done)
+      request(server).get('/user/%Z').expect(shouldNotHitHandle(1)).expect(400, "Failed to decode param '%Z'", done)
     })
 
-    it('should only invoke fn when necessary', function (done) {
+    it('should only invoke fn when necessary', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('id', function parseId (req, res, next, val) {
+      router.param('id', function parseId(req, res, next, val) {
         res.setHeader('x-id', val)
         next()
       })
 
-      router.param('user', function parseUser (req, res, next, user) {
+      router.param('user', function parseUser(req, res, next, user) {
         throw new Error('boom')
       })
 
       router.get('/user/:user', saw)
       router.put('/user/:id', saw)
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/user/bob')
-            .expect(500, /Error: boom/, cb)
-        },
-        function (cb) {
-          request(server)
-            .put('/user/bob')
-            .expect('x-id', 'bob')
-            .expect(200, 'saw PUT /user/bob', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server)
+              .get('/user/bob')
+              .expect(500, /Error: boom/, cb)
+          },
+          function (cb) {
+            request(server).put('/user/bob').expect('x-id', 'bob').expect(200, 'saw PUT /user/bob', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should only invoke fn once per request', function (done) {
+    it('should only invoke fn once per request', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('user', function parseUser (req, res, next, user) {
+      router.param('user', function parseUser(req, res, next, user) {
         req.count = (req.count || 0) + 1
         req.user = user
         next()
@@ -187,16 +179,14 @@ describe('Router', function () {
         res.end('get user ' + req.user + ' ' + req.count + ' times')
       })
 
-      request(server)
-        .get('/user/bob')
-        .expect('get user bob 1 times', done)
+      request(server).get('/user/bob').expect('get user bob 1 times', done)
     })
 
-    it('should keep changes to req.params value', function (done) {
+    it('should keep changes to req.params value', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('id', function parseUser (req, res, next, val) {
+      router.param('id', function parseUser(req, res, next, val) {
         req.count = (req.count || 0) + 1
         req.params.id = Number(val)
         next()
@@ -211,16 +201,14 @@ describe('Router', function () {
         res.end('get user ' + req.params.id + ' ' + req.count + ' times')
       })
 
-      request(server)
-        .get('/user/01')
-        .expect('get user 1 1 times', done)
+      request(server).get('/user/01').expect('get user 1 1 times', done)
     })
 
-    it('should invoke fn if path value differs', function (done) {
+    it('should invoke fn if path value differs', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('user', function parseUser (req, res, next, user) {
+      router.param('user', function parseUser(req, res, next, user) {
         req.count = (req.count || 0) + 1
         req.user = user
         req.vals = (req.vals || []).concat(user)
@@ -234,16 +222,14 @@ describe('Router', function () {
         res.end('get user ' + req.user + ' ' + req.count + ' times: ' + req.vals.join(', '))
       })
 
-      request(server)
-        .get('/user/bob')
-        .expect('get user bob 2 times: user, bob', done)
+      request(server).get('/user/bob').expect('get user bob 2 times: user, bob', done)
     })
 
-    it('should catch exception in fn', function (done) {
+    it('should catch exception in fn', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('user', function parseUser (req, res, next, user) {
+      router.param('user', function parseUser(req, res, next, user) {
         throw new Error('boom')
       })
 
@@ -257,15 +243,15 @@ describe('Router', function () {
         .expect(500, /Error: boom/, done)
     })
 
-    it('should catch exception in chained fn', function (done) {
+    it('should catch exception in chained fn', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.param('user', function parseUser (req, res, next, user) {
+      router.param('user', function parseUser(req, res, next, user) {
         process.nextTick(next)
       })
 
-      router.param('user', function parseUser (req, res, next, user) {
+      router.param('user', function parseUser(req, res, next, user) {
         throw new Error('boom')
       })
 
@@ -280,11 +266,11 @@ describe('Router', function () {
     })
 
     describe('promise support', function () {
-      it('should pass rejected promise value', function (done) {
+      it('should pass rejected promise value', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.param('user', function parseUser (req, res, next, user) {
+        router.param('user', function parseUser(req, res, next, user) {
           return Promise.reject(new Error('boom'))
         })
 
@@ -298,11 +284,11 @@ describe('Router', function () {
           .expect(500, /Error: boom/, done)
       })
 
-      it('should pass rejected promise without value', function (done) {
+      it('should pass rejected promise without value', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.param('user', function parseUser (req, res, next, user) {
+        router.param('user', function parseUser(req, res, next, user) {
           return Promise.reject() // eslint-disable-line prefer-promise-reject-errors
         })
 
@@ -337,7 +323,9 @@ describe('Router', function () {
           })
         })
 
-        await new Promise(function (resolve) { setImmediate(resolve) })
+        await new Promise(function (resolve) {
+          setImmediate(resolve)
+        })
         assert.strictEqual(reached, false)
         resume()
         await completed
@@ -346,11 +334,11 @@ describe('Router', function () {
     })
 
     describe('next("route")', function () {
-      it('should cause route with param to be skipped', function (done) {
+      it('should cause route with param to be skipped', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.param('id', function parseId (req, res, next, val) {
+        router.param('id', function parseId(req, res, next, val) {
           const id = Number(val)
 
           if (isNaN(id)) {
@@ -372,30 +360,27 @@ describe('Router', function () {
           res.end('cannot get a new user')
         })
 
-        series([
-          function (cb) {
-            request(server)
-              .get('/user/2')
-              .expect(200, 'get user 2', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/user/bob')
-              .expect(404, cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/user/new')
-              .expect(400, 'cannot get a new user', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/user/2').expect(200, 'get user 2', cb)
+            },
+            function (cb) {
+              request(server).get('/user/bob').expect(404, cb)
+            },
+            function (cb) {
+              request(server).get('/user/new').expect(400, 'cannot get a new user', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should invoke fn if path value differs', function (done) {
+      it('should invoke fn if path value differs', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.param('user', function parseUser (req, res, next, user) {
+        router.param('user', function parseUser(req, res, next, user) {
           req.count = (req.count || 0) + 1
           req.user = user
           req.vals = (req.vals || []).concat(user)
@@ -419,15 +404,15 @@ describe('Router', function () {
   })
 })
 
-function sethit (num) {
+function sethit(num) {
   const name = 'x-fn-' + String(num)
-  return function hit (req, res, next) {
+  return function hit(req, res, next) {
     res.setHeader(name, 'hit')
     next()
   }
 }
 
-function saw (req, res) {
+function saw(req, res) {
   const msg = 'saw ' + req.method + ' ' + req.url
   res.statusCode = 200
   res.setHeader('Content-Type', 'text/plain')

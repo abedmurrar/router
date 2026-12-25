@@ -23,7 +23,13 @@ router.use(handler).trace('/', handler).custom().get('/', handler).custom()
 expectTypeOf(route.all(handler)).toEqualTypeOf<ExtendedRoute>()
 expectTypeOf(route.get(handler)).toEqualTypeOf<ExtendedRoute>()
 expectTypeOf(route.trace(handler)).toEqualTypeOf<ExtendedRoute>()
-route.all(handler).custom().get((req, res) => {
-  expectTypeOf(req.params).toEqualTypeOf<Router.Params>()
-  res.end(req.params.id)
-}).custom().trace(handler).custom()
+route
+  .all(handler)
+  .custom()
+  .get((req, res) => {
+    expectTypeOf(req.params).toEqualTypeOf<Router.Params>()
+    res.end(req.params.id)
+  })
+  .custom()
+  .trace(handler)
+  .custom()

@@ -30,10 +30,13 @@ router.get('/users/:id', async (req, res) => {
   return res.end(id)
 })
 
-router.route('/users/:id').get(async (req, res) => {
-  expectTypeOf(req.params.id).toBeString()
-  return res.end(await Promise.resolve(req.params.id))
-}).post((req, res) => res.end(req.params.id))
+router
+  .route('/users/:id')
+  .get(async (req, res) => {
+    expectTypeOf(req.params.id).toBeString()
+    return res.end(await Promise.resolve(req.params.id))
+  })
+  .post((req, res) => res.end(req.params.id))
 
 router.use<Router.ErrorRequestHandler>(async (err, req, res, next) => {
   expectTypeOf(req).toEqualTypeOf<Router.Request>()

@@ -35,13 +35,23 @@ router.get('/users{/:id}/files{/*path}', (req, res) => {
   res.end(req.params.path?.join('/'))
 })
 
-router.all('/files/*path', [(req, res, next) => {
-  expectTypeOf(req.params.path).toEqualTypeOf<string[]>()
-  next()
-}], [[(req, res) => {
-  expectTypeOf(req.params.path).toEqualTypeOf<string[]>()
-  res.end(req.params.path.join('/'))
-}]])
+router.all(
+  '/files/*path',
+  [
+    (req, res, next) => {
+      expectTypeOf(req.params.path).toEqualTypeOf<string[]>()
+      next()
+    }
+  ],
+  [
+    [
+      (req, res) => {
+        expectTypeOf(req.params.path).toEqualTypeOf<string[]>()
+        res.end(req.params.path.join('/'))
+      }
+    ]
+  ]
+)
 
 router.use('/users/:id', (req, res, next) => {
   expectTypeOf(req.params.id).toBeString()
@@ -56,17 +66,20 @@ router.trace('/users/:id', (req, res) => {
 const route = router.route('/users/:id')
 expectTypeOf(route).toEqualTypeOf<Router.Route<'/users/:id'>>()
 expectTypeOf(route.path).toEqualTypeOf<'/users/:id'>()
-route.get((req, res) => {
-  expectTypeOf(req.params.id).toBeString()
-  res.end(req.params.id)
-}).post((req, res) => {
-  expectTypeOf(req.params.id).toBeString()
-  // @ts-expect-error chaining retains the route parameters
-  res.end(req.params.other)
-}).trace((req, res) => {
-  expectTypeOf(req.params.id).toBeString()
-  res.end(req.params.id)
-})
+route
+  .get((req, res) => {
+    expectTypeOf(req.params.id).toBeString()
+    res.end(req.params.id)
+  })
+  .post((req, res) => {
+    expectTypeOf(req.params.id).toBeString()
+    // @ts-expect-error chaining retains the route parameters
+    res.end(req.params.other)
+  })
+  .trace((req, res) => {
+    expectTypeOf(req.params.id).toBeString()
+    res.end(req.params.id)
+  })
 
 new Route('/files/*path').get((req, res) => {
   expectTypeOf(req.params.path).toEqualTypeOf<string[]>()

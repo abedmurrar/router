@@ -1,13 +1,13 @@
 {
   "name": "router",
   "description": "Simple middleware-style router",
-  "version": "2.3.0",
+  "version": "2.3.1-fork.0",
   "author": "Douglas Christopher Wilson <doug@somethingdoug.com>",
   "contributors": [
     "Blake Embrey <hello@blakeembrey.com>"
   ],
   "license": "MIT",
-  "repository": "pillarjs/router",
+  "repository": "abedmurrar/router",
   "type": "commonjs",
   "main": "index.js",
   "types": "index.d.ts",
@@ -24,17 +24,18 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
-    "@tsconfig/node18": "18.2.7",
-    "@types/node": "18.19.130",
-    "eslint": "^9.0.0",
-    "finalhandler": "^2.1.0",
+    "@biomejs/biome": "2.6.7",
+    "@types/debug": "^4.1.12",
+    "@types/depd": "^1.1.37",
+    "@types/node": "^22.20.5",
+    "@types/parseurl": "^1.3.3",
     "expect-type": "1.4.0",
-    "mocha": "10.8.2",
-    "neostandard": "^0.14.1",
-    "nyc": "15.1.0",
+    "fast-check": "^4.10.2",
+    "finalhandler": "^2.1.0",
+    "router-2.3.0": "npm:router@2.3.0",
     "run-series": "^1.1.9",
     "supertest": "6.3.3",
-    "typescript": "5.9.3"
+    "typescript": "^7.0.2"
   },
   "files": [
     "lib/",
@@ -45,15 +46,13 @@
     "index.d.ts"
   ],
   "engines": {
-    "node": ">= 18"
+    "node": ">= 22"
   },
   "scripts": {
-    "lint": "eslint .",
-    "test": "mocha --reporter spec --check-leaks test/",
-    "test:debug": "mocha --reporter spec --check-leaks test/ --inspect --inspect-brk",
-    "test-ci": "nyc --reporter=lcov --reporter=text npm test",
-    "test-cov": "nyc --reporter=text npm test",
-    "version": "node scripts/version-history.js && git add HISTORY.md",
-    "test-types": "tsc --noEmit && tsc -p test/types/tsconfig.augmentation.json && attw --pack"
+    "build": "tsc -p tsconfig.json",
+    "lint": "biome ci .",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json && tsc -p test/types/tsconfig.augmentation.json && attw --pack",
+    "test": "npm run build && node --test test/auto-head.js test/auto-options.js test/fqdn-url.js test/layer.js test/listRoutes.js test/matching.js test/param.js test/req.params.js test/route.js test/router.js test/tracing.js test/property.js",
+    "test-ci": "npm run build && node --test --experimental-test-coverage --test-coverage-include=index.js --test-coverage-include=\"lib/*.js\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/auto-head.js test/auto-options.js test/fqdn-url.js test/layer.js test/listRoutes.js test/matching.js test/param.js test/req.params.js test/route.js test/router.js test/tracing.js test/property.js"
   }
 }

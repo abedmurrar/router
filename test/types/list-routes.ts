@@ -13,7 +13,7 @@ router.all('/all', (req, res) => res.end())
 expectTypeOf(router.listRoutes()).toEqualTypeOf<RouteInfo[]>()
 expectTypeOf<Router.Router>().toExtend<MountedRouter>()
 
-router.listRoutes().forEach(entry => {
+router.listRoutes().forEach((entry) => {
   expectTypeOf(entry.path).toEqualTypeOf<string | RegExp>()
   expectTypeOf(entry.methods).toEqualTypeOf<string[] | undefined>()
   expectTypeOf(entry.router).toEqualTypeOf<MountedRouter | undefined>()
@@ -36,7 +36,9 @@ router.listRoutes().forEach(entry => {
 })
 
 // Legacy mounted routers need only a callable handler and a stack.
-const legacy = Object.assign((req: IncomingMessage, res: ServerResponse, next: Router.NextFunction) => next(), { stack: [] })
+const legacy = Object.assign((req: IncomingMessage, res: ServerResponse, next: Router.NextFunction) => next(), {
+  stack: []
+})
 router.use('/legacy', legacy)
 const legacyEntry: RouteInfo = { path: '/legacy', methods: undefined, router: legacy }
 const emptyRoute: RouteInfo = { path: '/draft', methods: [], router: undefined }

@@ -1,12 +1,30 @@
 # router
 
-[![NPM Version][npm-image]][npm-url]
-[![NPM Downloads][downloads-image]][downloads-url]
-[![Node.js Version][node-version-image]][node-version-url]
-[![Build Status][ci-image]][ci-url]
-[![Test Coverage][coveralls-image]][coveralls-url]
+[![CI][ci-image]][ci-url]
 
 Simple middleware-style router
+
+## This fork
+
+This is [abedmurrar/router](https://github.com/abedmurrar/router), a fork
+of [pillarjs/router](https://github.com/pillarjs/router) 2.3.0 used by
+[abedmurrar/express](https://github.com/abedmurrar/express). It behaves
+exactly as router 2.3.0 does (a differential test builds the same random
+routers with both, mounted routers, parameter callbacks and every kind of
+handler included, sends the same requests through each, directly and on real
+servers, and compares every handler call, `done()` call, response, thrown
+error, deprecation and `diagnostics_channel` event), and differs only in how
+it is built:
+
+  * strict TypeScript in `src/`, compiled to CommonJS (never ESM-only), with
+    router 2.3.0's hand-written `index.d.ts` and `lib/route.d.ts` as the
+    published types
+  * Node.js 22 or newer
+  * the same dependencies: `debug`, `depd`, `is-promise`, `parseurl` and
+    `path-to-regexp`
+  * tests on `node:test`, with 100% coverage
+
+It is not published to npm: abedmurrar/express vendors it.
 
 ## Installation
 
@@ -624,13 +642,5 @@ channel.subscribe({
 
 [MIT](LICENSE)
 
-[ci-image]: https://badgen.net/github/checks/pillarjs/router/master?label=ci
-[ci-url]: https://github.com/pillarjs/router/actions/workflows/ci.yml
-[npm-image]: https://img.shields.io/npm/v/router.svg
-[npm-url]: https://npmjs.org/package/router
-[node-version-image]: https://img.shields.io/node/v/router.svg
-[node-version-url]: http://nodejs.org/download/
-[coveralls-image]: https://img.shields.io/coveralls/pillarjs/router/master.svg
-[coveralls-url]: https://coveralls.io/r/pillarjs/router?branch=master
-[downloads-image]: https://img.shields.io/npm/dm/router.svg
-[downloads-url]: https://npmjs.org/package/router
+[ci-image]: https://github.com/abedmurrar/router/actions/workflows/ci.yml/badge.svg?branch=2.x
+[ci-url]: https://github.com/abedmurrar/router/actions/workflows/ci.yml

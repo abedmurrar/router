@@ -101,7 +101,10 @@ expectTypeOf<string | RegExp | ReadonlyArray<string | RegExp>>().toExtend<Path>(
 // routes: all verbs, multiple handlers, chaining
 const route = router.route('/things/:id')
 expectTypeOf(route.path).toEqualTypeOf<'/things/:id'>()
-route.all(handler).get(handler, other).post([handler, [other]])
+route
+  .all(handler)
+  .get(handler, other)
+  .post([handler, [other]])
 route.checkout(handler)
 route['m-search'](handler)
 // @ts-expect-error at least one handler is required

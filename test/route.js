@@ -1,4 +1,5 @@
-const { it, describe } = require('mocha')
+const { it, describe } = require('node:test')
+const { Buffer } = require('node:buffer')
 const series = require('run-series')
 const Router = require('..')
 const utils = require('./support/utils')
@@ -21,7 +22,7 @@ describe('Router', function () {
       assert.equal(route.path, '/foo')
     })
 
-    it('should respond to multiple methods', function (done) {
+    it('should respond to multiple methods', function (t, done) {
       const router = new Router()
       const route = router.route('/foo')
       const server = createServer(router)
@@ -29,26 +30,23 @@ describe('Router', function () {
       route.get(saw)
       route.post(saw)
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(200, 'saw GET /foo', cb)
-        },
-        function (cb) {
-          request(server)
-            .post('/foo')
-            .expect(200, 'saw POST /foo', cb)
-        },
-        function (cb) {
-          request(server)
-            .put('/foo')
-            .expect(404, cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/foo').expect(200, 'saw GET /foo', cb)
+          },
+          function (cb) {
+            request(server).post('/foo').expect(200, 'saw POST /foo', cb)
+          },
+          function (cb) {
+            request(server).put('/foo').expect(404, cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should route without method', function (done) {
+    it('should route without method', function (t, done) {
       const router = new Router()
       const route = router.route('/foo')
       const server = createServer(function (req, res, next) {
@@ -72,7 +70,7 @@ describe('Router', function () {
         .expect(200, 'saw undefined /foo', done)
     })
 
-    it('should stack', function (done) {
+    it('should stack', function (t, done) {
       const router = new Router()
       const route = router.route('/foo')
       const server = createServer(router)
@@ -83,81 +81,72 @@ describe('Router', function () {
 
       router.use(saw)
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect('x-fn-2', 'hit')
-            .expect('x-fn-3', 'hit')
-            .expect(200, 'saw GET /foo', cb)
-        },
-        function (cb) {
-          request(server)
-            .post('/foo')
-            .expect('x-fn-1', 'hit')
-            .expect('x-fn-2', 'hit')
-            .expect(200, 'saw POST /foo', cb)
-        },
-        function (cb) {
-          request(server)
-            .put('/foo')
-            .expect('x-fn-2', 'hit')
-            .expect(200, 'saw PUT /foo', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/foo').expect('x-fn-2', 'hit').expect('x-fn-3', 'hit').expect(200, 'saw GET /foo', cb)
+          },
+          function (cb) {
+            request(server)
+              .post('/foo')
+              .expect('x-fn-1', 'hit')
+              .expect('x-fn-2', 'hit')
+              .expect(200, 'saw POST /foo', cb)
+          },
+          function (cb) {
+            request(server).put('/foo').expect('x-fn-2', 'hit').expect(200, 'saw PUT /foo', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should not error on empty route', function (done) {
+    it('should not error on empty route', function (t, done) {
       const router = new Router()
       const route = router.route('/foo')
       const server = createServer(router)
 
       assert.ok(route)
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .head('/foo')
-            .expect(404, cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/foo').expect(404, cb)
+          },
+          function (cb) {
+            request(server).head('/foo').expect(404, cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should not invoke singular error route', function (done) {
+    it('should not invoke singular error route', function (t, done) {
       const router = new Router()
       const route = router.route('/foo')
       const server = createServer(router)
 
-      route.all(function handleError (err, req, res, next) {
+      route.all(function handleError(err, req, res, next) {
         throw err || new Error('boom!')
       })
 
-      request(server)
-        .get('/foo')
-        .expect(404, done)
+      request(server).get('/foo').expect(404, done)
     })
 
-    it('should not stack overflow with a large sync stack', function (done) {
-      this.timeout(5000) // long-running test
-
+    it('should not stack overflow with a large sync stack', { timeout: 5000 }, function (t, done) {
       const router = new Router()
       const route = router.route('/foo')
       const server = createServer(router)
 
       for (let i = 0; i < 6000; i++) {
-        route.all(function (req, res, next) { next() })
+        route.all(function (req, res, next) {
+          next()
+        })
       }
 
       route.get(helloWorld)
 
-      request(server)
-        .get('/foo')
-        .expect(200, 'hello, world', done)
+      request(server).get('/foo').expect(200, 'hello, world', done)
     })
 
     describe('.all(...fn)', function () {
@@ -179,61 +168,50 @@ describe('Router', function () {
         assert.throws(route.all.bind(route, 2), /argument handler must be a function/)
       })
 
-      it('should respond to all methods', function (done) {
+      it('should respond to all methods', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
         route.all(saw)
 
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo')
-              .expect(200, 'saw GET /foo', cb)
-          },
-          function (cb) {
-            request(server)
-              .post('/foo')
-              .expect(200, 'saw POST /foo', cb)
-          },
-          function (cb) {
-            request(server)
-              .put('/foo')
-              .expect(200, 'saw PUT /foo', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo').expect(200, 'saw GET /foo', cb)
+            },
+            function (cb) {
+              request(server).post('/foo').expect(200, 'saw POST /foo', cb)
+            },
+            function (cb) {
+              request(server).put('/foo').expect(200, 'saw PUT /foo', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should accept multiple arguments', function (done) {
+      it('should accept multiple arguments', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
         route.all(createHitHandle(1), createHitHandle(2), helloWorld)
 
-        request(server)
-          .get('/foo')
-          .expect('x-fn-1', 'hit')
-          .expect('x-fn-2', 'hit')
-          .expect(200, 'hello, world', done)
+        request(server).get('/foo').expect('x-fn-1', 'hit').expect('x-fn-2', 'hit').expect(200, 'hello, world', done)
       })
 
-      it('should accept single array of handlers', function (done) {
+      it('should accept single array of handlers', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
         route.all([createHitHandle(1), createHitHandle(2), helloWorld])
 
-        request(server)
-          .get('/foo')
-          .expect('x-fn-1', 'hit')
-          .expect('x-fn-2', 'hit')
-          .expect(200, 'hello, world', done)
+        request(server).get('/foo').expect('x-fn-1', 'hit').expect('x-fn-2', 'hit').expect(200, 'hello, world', done)
       })
 
-      it('should accept nested arrays of handlers', function (done) {
+      it('should accept nested arrays of handlers', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
@@ -249,210 +227,199 @@ describe('Router', function () {
       })
     })
 
-    methods.slice().sort().forEach(function (method) {
-      if (method === 'connect') {
-        // CONNECT is tricky and supertest doesn't support it
-        return
-      }
-      if (method === 'query' && process.version.startsWith('v21')) {
-        return
-      }
+    methods
+      .slice()
+      .sort()
+      .forEach(function (method) {
+        if (method === 'connect') {
+          // CONNECT is tricky and supertest doesn't support it
+          return
+        }
+        if (method === 'query' && process.version.startsWith('v21')) {
+          return
+        }
 
-      const body = method !== 'head'
-        ? shouldHaveBody(Buffer.from('hello, world'))
-        : shouldNotHaveBody()
+        const body = method !== 'head' ? shouldHaveBody(Buffer.from('hello, world')) : shouldNotHaveBody()
 
-      describe('.' + method + '(...fn)', function () {
-        it('should respond to a ' + method.toUpperCase() + ' request', function (done) {
-          const router = new Router()
-          const route = router.route('/')
-          const server = createServer(router)
+        describe('.' + method + '(...fn)', function () {
+          it('should respond to a ' + method.toUpperCase() + ' request', function (t, done) {
+            const router = new Router()
+            const route = router.route('/')
+            const server = createServer(router)
 
-          route[method](helloWorld)
+            route[method](helloWorld)
 
-          request(server)[method]('/')
-            .expect(200)
-            .expect(body)
-            .end(done)
-        })
+            request(server)[method]('/').expect(200).expect(body).end(done)
+          })
 
-        it('should reject no arguments', function () {
-          const router = new Router()
-          const route = router.route('/')
-          assert.throws(route[method].bind(route), /argument handler is required/)
-        })
+          it('should reject no arguments', function () {
+            const router = new Router()
+            const route = router.route('/')
+            assert.throws(route[method].bind(route), /argument handler is required/)
+          })
 
-        it('should reject empty array', function () {
-          const router = new Router()
-          const route = router.route('/')
-          assert.throws(route[method].bind(route, []), /argument handler is required/)
-        })
+          it('should reject empty array', function () {
+            const router = new Router()
+            const route = router.route('/')
+            assert.throws(route[method].bind(route, []), /argument handler is required/)
+          })
 
-        it('should reject invalid fn', function () {
-          const router = new Router()
-          const route = router.route('/')
-          assert.throws(route[method].bind(route, 2), /argument handler must be a function/)
-        })
+          it('should reject invalid fn', function () {
+            const router = new Router()
+            const route = router.route('/')
+            assert.throws(route[method].bind(route, 2), /argument handler must be a function/)
+          })
 
-        it('should accept multiple arguments', function (done) {
-          const router = new Router()
-          const route = router.route('/foo')
-          const server = createServer(router)
+          it('should accept multiple arguments', function (t, done) {
+            const router = new Router()
+            const route = router.route('/foo')
+            const server = createServer(router)
 
-          route[method](createHitHandle(1), createHitHandle(2), helloWorld)
+            route[method](createHitHandle(1), createHitHandle(2), helloWorld)
 
-          request(server)[method]('/foo')
-            .expect(200)
-            .expect('x-fn-1', 'hit')
-            .expect('x-fn-2', 'hit')
-            .expect(body)
-            .end(done)
-        })
+            request(server)
+              [method]('/foo')
+              .expect(200)
+              .expect('x-fn-1', 'hit')
+              .expect('x-fn-2', 'hit')
+              .expect(body)
+              .end(done)
+          })
 
-        it('should accept single array of handlers', function (done) {
-          const router = new Router()
-          const route = router.route('/foo')
-          const server = createServer(router)
+          it('should accept single array of handlers', function (t, done) {
+            const router = new Router()
+            const route = router.route('/foo')
+            const server = createServer(router)
 
-          route[method]([createHitHandle(1), createHitHandle(2), helloWorld])
+            route[method]([createHitHandle(1), createHitHandle(2), helloWorld])
 
-          request(server)[method]('/foo')
-            .expect(200)
-            .expect('x-fn-1', 'hit')
-            .expect('x-fn-2', 'hit')
-            .expect(body)
-            .end(done)
-        })
+            request(server)
+              [method]('/foo')
+              .expect(200)
+              .expect('x-fn-1', 'hit')
+              .expect('x-fn-2', 'hit')
+              .expect(body)
+              .end(done)
+          })
 
-        it('should accept nested arrays of handlers', function (done) {
-          const router = new Router()
-          const route = router.route('/foo')
-          const server = createServer(router)
+          it('should accept nested arrays of handlers', function (t, done) {
+            const router = new Router()
+            const route = router.route('/foo')
+            const server = createServer(router)
 
-          route[method]([[createHitHandle(1), createHitHandle(2)], createHitHandle(3)], helloWorld)
+            route[method]([[createHitHandle(1), createHitHandle(2)], createHitHandle(3)], helloWorld)
 
-          request(server)[method]('/foo')
-            .expect(200)
-            .expect('x-fn-1', 'hit')
-            .expect('x-fn-2', 'hit')
-            .expect('x-fn-3', 'hit')
-            .expect(body)
-            .end(done)
+            request(server)
+              [method]('/foo')
+              .expect(200)
+              .expect('x-fn-1', 'hit')
+              .expect('x-fn-2', 'hit')
+              .expect('x-fn-3', 'hit')
+              .expect(body)
+              .end(done)
+          })
         })
       })
-    })
 
     describe('error handling', function () {
-      it('should handle errors from next(err)', function (done) {
+      it('should handle errors from next(err)', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.all(function createError (req, res, next) {
+        route.all(function createError(req, res, next) {
           next(new Error('boom!'))
         })
 
         route.all(helloWorld)
 
-        route.all(function handleError (err, req, res, next) {
+        route.all(function handleError(err, req, res, next) {
           res.statusCode = 500
           res.end('caught: ' + err.message)
         })
 
-        request(server)
-          .get('/foo')
-          .expect(500, 'caught: boom!', done)
+        request(server).get('/foo').expect(500, 'caught: boom!', done)
       })
 
-      it('should handle errors thrown', function (done) {
+      it('should handle errors thrown', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.all(function createError (req, res, next) {
+        route.all(function createError(req, res, next) {
           throw new Error('boom!')
         })
 
         route.all(helloWorld)
 
-        route.all(function handleError (err, req, res, next) {
+        route.all(function handleError(err, req, res, next) {
           res.statusCode = 500
           res.end('caught: ' + err.message)
         })
 
-        request(server)
-          .get('/foo')
-          .expect(500, 'caught: boom!', done)
+        request(server).get('/foo').expect(500, 'caught: boom!', done)
       })
 
-      it('should handle errors thrown in error handlers', function (done) {
+      it('should handle errors thrown in error handlers', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.all(function createError (req, res, next) {
+        route.all(function createError(req, res, next) {
           throw new Error('boom!')
         })
 
-        route.all(function handleError (err, req, res, next) {
+        route.all(function handleError(err, req, res, next) {
           throw new Error('ouch: ' + err.message)
         })
 
-        route.all(function handleError (err, req, res, next) {
+        route.all(function handleError(err, req, res, next) {
           res.statusCode = 500
           res.end('caught: ' + err.message)
         })
 
-        request(server)
-          .get('/foo')
-          .expect(500, 'caught: ouch: boom!', done)
+        request(server).get('/foo').expect(500, 'caught: ouch: boom!', done)
       })
     })
 
     describe('next("route")', function () {
-      it('should invoke next handler', function (done) {
+      it('should invoke next handler', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.get(function handle (req, res, next) {
+        route.get(function handle(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         })
 
         router.use(saw)
 
-        request(server)
-          .get('/foo')
-          .expect('x-next', 'route')
-          .expect(200, 'saw GET /foo', done)
+        request(server).get('/foo').expect('x-next', 'route').expect(200, 'saw GET /foo', done)
       })
 
-      it('should invoke next route', function (done) {
+      it('should invoke next route', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.get(function handle (req, res, next) {
+        route.get(function handle(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         })
 
         router.route('/foo').all(saw)
 
-        request(server)
-          .get('/foo')
-          .expect('x-next', 'route')
-          .expect(200, 'saw GET /foo', done)
+        request(server).get('/foo').expect('x-next', 'route').expect(200, 'saw GET /foo', done)
       })
 
-      it('should skip next handlers in route', function (done) {
+      it('should skip next handlers in route', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
         route.all(createHitHandle(1))
-        route.get(function goNext (req, res, next) {
+        route.get(function goNext(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         })
@@ -468,35 +435,32 @@ describe('Router', function () {
           .expect(200, 'saw GET /foo', done)
       })
 
-      it('should not invoke error handlers', function (done) {
+      it('should not invoke error handlers', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.all(function goNext (req, res, next) {
+        route.all(function goNext(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         })
 
-        route.all(function handleError (err, req, res, next) {
+        route.all(function handleError(err, req, res, next) {
           res.statusCode = 500
           res.end('caught: ' + err.message)
         })
 
-        request(server)
-          .get('/foo')
-          .expect('x-next', 'route')
-          .expect(404, done)
+        request(server).get('/foo').expect('x-next', 'route').expect(404, done)
       })
     })
 
     describe('next("router")', function () {
-      it('should exit the router', function (done) {
+      it('should exit the router', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        function handle (req, res, next) {
+        function handle(req, res, next) {
           res.setHeader('x-next', 'router')
           next('router')
         }
@@ -505,89 +469,78 @@ describe('Router', function () {
 
         router.use(saw)
 
-        request(server)
-          .get('/foo')
-          .expect('x-next', 'router')
-          .expect(shouldNotHitHandle(1))
-          .expect(404, done)
+        request(server).get('/foo').expect('x-next', 'router').expect(shouldNotHitHandle(1)).expect(404, done)
       })
 
-      it('should not invoke error handlers', function (done) {
+      it('should not invoke error handlers', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.all(function goNext (req, res, next) {
+        route.all(function goNext(req, res, next) {
           res.setHeader('x-next', 'router')
           next('router')
         })
 
-        route.all(function handleError (err, req, res, next) {
+        route.all(function handleError(err, req, res, next) {
           res.statusCode = 500
           res.end('caught: ' + err.message)
         })
 
-        router.use(function handleError (err, req, res, next) {
+        router.use(function handleError(err, req, res, next) {
           res.statusCode = 500
           res.end('caught: ' + err.message)
         })
 
-        request(server)
-          .get('/foo')
-          .expect('x-next', 'router')
-          .expect(404, done)
+        request(server).get('/foo').expect('x-next', 'router').expect(404, done)
       })
     })
 
     describe('promise support', function () {
-      it('should pass rejected promise value', function (done) {
+      it('should pass rejected promise value', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.all(function createError (req, res, next) {
+        route.all(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))
         })
 
         route.all(helloWorld)
 
-        route.all(function handleError (err, req, res, next) {
+        route.all(function handleError(err, req, res, next) {
           res.statusCode = 500
           res.end('caught: ' + err.message)
         })
 
-        request(server)
-          .get('/foo')
-          .expect(500, 'caught: boom!', done)
+        request(server).get('/foo').expect(500, 'caught: boom!', done)
       })
 
-      it('should pass rejected promise without value', function (done) {
+      it('should pass rejected promise without value', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.all(function createError (req, res, next) {
+        route.all(function createError(req, res, next) {
           return Promise.reject() // eslint-disable-line prefer-promise-reject-errors
         })
 
         route.all(helloWorld)
 
-        route.all(function handleError (err, req, res, next) {
+        route.all(function handleError(err, req, res, next) {
           res.statusCode = 500
           res.end('caught: ' + err.message)
         })
 
-        request(server)
-          .get('/foo')
-          .expect(500, 'caught: Rejected promise', done)
+        request(server).get('/foo').expect(500, 'caught: Rejected promise', done)
       })
 
-      it('should ignore resolved promise', function (done) {
+      it('should ignore resolved promise', function (t, done) {
         const router = new Router()
         const route = router.route('/foo')
         const server = createServer(router)
 
-        route.all(function createError (req, res, next) {
+        route.all(function createError(req, res, next) {
           saw(req, res)
           return Promise.resolve('foo')
         })
@@ -596,69 +549,63 @@ describe('Router', function () {
           done(new Error('Unexpected route invoke'))
         })
 
-        request(server)
-          .get('/foo')
-          .expect(200, 'saw GET /foo', done)
+        request(server).get('/foo').expect(200, 'saw GET /foo', done)
       })
 
       describe('error handling', function () {
-        it('should pass rejected promise value', function (done) {
+        it('should pass rejected promise value', function (t, done) {
           const router = new Router()
           const route = router.route('/foo')
           const server = createServer(router)
 
-          route.all(function createError (req, res, next) {
+          route.all(function createError(req, res, next) {
             return Promise.reject(new Error('boom!'))
           })
 
-          route.all(function handleError (err, req, res, next) {
+          route.all(function handleError(err, req, res, next) {
             return Promise.reject(new Error('caught: ' + err.message))
           })
 
-          route.all(function handleError (err, req, res, next) {
+          route.all(function handleError(err, req, res, next) {
             res.statusCode = 500
             res.end('caught again: ' + err.message)
           })
 
-          request(server)
-            .get('/foo')
-            .expect(500, 'caught again: caught: boom!', done)
+          request(server).get('/foo').expect(500, 'caught again: caught: boom!', done)
         })
 
-        it('should pass rejected promise without value', function (done) {
+        it('should pass rejected promise without value', function (t, done) {
           const router = new Router()
           const route = router.route('/foo')
           const server = createServer(router)
 
-          route.all(function createError (req, res, next) {
+          route.all(function createError(req, res, next) {
             return Promise.reject(new Error('boom!'))
           })
 
-          route.all(function handleError (err, req, res, next) {
+          route.all(function handleError(err, req, res, next) {
             assert.equal(err.message, 'boom!')
             return Promise.reject() // eslint-disable-line prefer-promise-reject-errors
           })
 
-          route.all(function handleError (err, req, res, next) {
+          route.all(function handleError(err, req, res, next) {
             res.statusCode = 500
             res.end('caught again: ' + err.message)
           })
 
-          request(server)
-            .get('/foo')
-            .expect(500, 'caught again: Rejected promise', done)
+          request(server).get('/foo').expect(500, 'caught again: Rejected promise', done)
         })
 
-        it('should ignore resolved promise', function (done) {
+        it('should ignore resolved promise', function (t, done) {
           const router = new Router()
           const route = router.route('/foo')
           const server = createServer(router)
 
-          route.all(function createError (req, res, next) {
+          route.all(function createError(req, res, next) {
             return Promise.reject(new Error('boom!'))
           })
 
-          route.all(function handleError (err, req, res, next) {
+          route.all(function handleError(err, req, res, next) {
             res.statusCode = 500
             res.end('caught: ' + err.message)
             return Promise.resolve('foo')
@@ -668,220 +615,207 @@ describe('Router', function () {
             done(new Error('Unexpected route invoke'))
           })
 
-          request(server)
-            .get('/foo')
-            .expect(500, 'caught: boom!', done)
+          request(server).get('/foo').expect(500, 'caught: boom!', done)
         })
       })
     })
 
     describe('path', function () {
       describe('using ":name"', function () {
-        it('should name a capture group', function (done) {
+        it('should name a capture group', function (t, done) {
           const router = new Router()
           const route = router.route('/:foo')
           const server = createServer(router)
 
           route.all(sendParams)
 
-          request(server)
-            .get('/bar')
-            .expect(200, { foo: 'bar' }, done)
+          request(server).get('/bar').expect(200, { foo: 'bar' }, done)
         })
 
-        it('should match single path segment', function (done) {
+        it('should match single path segment', function (t, done) {
           const router = new Router()
           const route = router.route('/:foo')
           const server = createServer(router)
 
           route.all(sendParams)
 
-          request(server)
-            .get('/bar/bar')
-            .expect(404, done)
+          request(server).get('/bar/bar').expect(404, done)
         })
 
-        it('should work multiple times', function (done) {
+        it('should work multiple times', function (t, done) {
           const router = new Router()
           const route = router.route('/:foo/:bar')
           const server = createServer(router)
 
           route.all(sendParams)
 
-          request(server)
-            .get('/fizz/buzz')
-            .expect(200, { foo: 'fizz', bar: 'buzz' }, done)
+          request(server).get('/fizz/buzz').expect(200, { foo: 'fizz', bar: 'buzz' }, done)
         })
 
-        it('should work inside literal parentheses', function (done) {
+        it('should work inside literal parentheses', function (t, done) {
           const router = new Router()
           const route = router.route('/:user\\(:op\\)')
           const server = createServer(router)
 
           route.all(sendParams)
 
-          request(server)
-            .get('/tj(edit)')
-            .expect(200, { user: 'tj', op: 'edit' }, done)
+          request(server).get('/tj(edit)').expect(200, { user: 'tj', op: 'edit' }, done)
         })
 
-        it('should work within arrays', function (done) {
+        it('should work within arrays', function (t, done) {
           const router = new Router()
           const route = router.route(['/user/:user/poke', '/user/:user/pokes'])
           const server = createServer(router)
 
           route.all(sendParams)
-          series([
-            function (cb) {
-              request(server)
-                .get('/user/tj/poke')
-                .expect(200, { user: 'tj' }, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/user/tj/pokes')
-                .expect(200, { user: 'tj' }, cb)
-            }
-          ], done)
+          series(
+            [
+              function (cb) {
+                request(server).get('/user/tj/poke').expect(200, { user: 'tj' }, cb)
+              },
+              function (cb) {
+                request(server).get('/user/tj/pokes').expect(200, { user: 'tj' }, cb)
+              }
+            ],
+            done
+          )
         })
       })
 
       describe('using "{:name}"', function () {
-        it('should name an optional parameter', function (done) {
+        it('should name an optional parameter', function (t, done) {
           const router = new Router()
           const route = router.route('{/:foo}')
           const server = createServer(router)
 
           route.all(sendParams)
-          series([
-            function (cb) {
-              request(server)
-                .get('/bar')
-                .expect(200, { foo: 'bar' }, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/')
-                .expect(200, {}, cb)
-            }
-          ], done)
+          series(
+            [
+              function (cb) {
+                request(server).get('/bar').expect(200, { foo: 'bar' }, cb)
+              },
+              function (cb) {
+                request(server).get('/').expect(200, {}, cb)
+              }
+            ],
+            done
+          )
         })
 
-        it('should work in any segment', function (done) {
+        it('should work in any segment', function (t, done) {
           const router = new Router()
           const route = router.route('/user{/:foo}/delete')
           const server = createServer(router)
 
           route.all(sendParams)
-          series([
-            function (cb) {
-              request(server)
-                .get('/user/bar/delete')
-                .expect(200, { foo: 'bar' }, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/user/delete')
-                .expect(200, {}, cb)
-            }
-          ], done)
+          series(
+            [
+              function (cb) {
+                request(server).get('/user/bar/delete').expect(200, { foo: 'bar' }, cb)
+              },
+              function (cb) {
+                request(server).get('/user/delete').expect(200, {}, cb)
+              }
+            ],
+            done
+          )
         })
       })
 
       describe('using "*name"', function () {
-        it('should name a zero-or-more repeated parameter', function (done) {
+        it('should name a zero-or-more repeated parameter', function (t, done) {
           const router = new Router()
           const route = router.route('{/*foo}')
           const server = createServer(router)
 
           route.all(sendParams)
-          series([
-            function (cb) {
-              request(server)
-                .get('/')
-                .expect(200, {}, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/bar')
-                .expect(200, { foo: ['bar'] }, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/fizz/buzz')
-                .expect(200, { foo: ['fizz', 'buzz'] }, cb)
-            }
-          ], done)
+          series(
+            [
+              function (cb) {
+                request(server).get('/').expect(200, {}, cb)
+              },
+              function (cb) {
+                request(server)
+                  .get('/bar')
+                  .expect(200, { foo: ['bar'] }, cb)
+              },
+              function (cb) {
+                request(server)
+                  .get('/fizz/buzz')
+                  .expect(200, { foo: ['fizz', 'buzz'] }, cb)
+              }
+            ],
+            done
+          )
         })
 
-        it('should work in any segment', function (done) {
+        it('should work in any segment', function (t, done) {
           const router = new Router()
           const route = router.route('/user{/*foo}/delete')
           const server = createServer(router)
 
           route.all(sendParams)
-          series([
-            function (cb) {
-              request(server)
-                .get('/user/delete')
-                .expect(200, {}, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/user/bar/delete')
-                .expect(200, { foo: ['bar'] }, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/user/fizz/buzz/delete')
-                .expect(200, { foo: ['fizz', 'buzz'] }, cb)
-            }
-          ], done)
+          series(
+            [
+              function (cb) {
+                request(server).get('/user/delete').expect(200, {}, cb)
+              },
+              function (cb) {
+                request(server)
+                  .get('/user/bar/delete')
+                  .expect(200, { foo: ['bar'] }, cb)
+              },
+              function (cb) {
+                request(server)
+                  .get('/user/fizz/buzz/delete')
+                  .expect(200, { foo: ['fizz', 'buzz'] }, cb)
+              }
+            ],
+            done
+          )
         })
       })
 
       describe('using regular expression with param name "(?<name>pattern)"', function () {
-        it('should limit capture group to regexp match', function (done) {
+        it('should limit capture group to regexp match', function (t, done) {
           const router = new Router()
           const route = router.route(/\/(?<foo>[0-9]+)/)
           const server = createServer(router)
 
           route.all(sendParams)
 
-          series([
-            function (cb) {
-              request(server)
-                .get('/foo')
-                .expect(404, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/42')
-                .expect(200, { foo: '42' }, cb)
-            }
-          ], done)
+          series(
+            [
+              function (cb) {
+                request(server).get('/foo').expect(404, cb)
+              },
+              function (cb) {
+                request(server).get('/42').expect(200, { foo: '42' }, cb)
+              }
+            ],
+            done
+          )
         })
       })
 
       describe('using "(regexp)"', function () {
-        it('should add capture group using regexp', function (done) {
+        it('should add capture group using regexp', function (t, done) {
           const router = new Router()
           const route = router.route(/\/page_([0-9]+)/)
           const server = createServer(router)
 
           route.all(sendParams)
-          series([
-            function (cb) {
-              request(server)
-                .get('/page_foo')
-                .expect(404, cb)
-            },
-            function (cb) {
-              request(server)
-                .get('/page_42')
-                .expect(200, { 0: '42' }, cb)
-            }
-          ], done)
+          series(
+            [
+              function (cb) {
+                request(server).get('/page_foo').expect(404, cb)
+              },
+              function (cb) {
+                request(server).get('/page_42').expect(200, { 0: '42' }, cb)
+              }
+            ],
+            done
+          )
         })
 
         it('should not treat regexp as literal regexp', function () {
@@ -895,20 +829,20 @@ describe('Router', function () {
   })
 })
 
-function helloWorld (req, res) {
+function helloWorld(req, res) {
   res.statusCode = 200
   res.setHeader('Content-Type', 'text/plain')
   res.end('hello, world')
 }
 
-function saw (req, res) {
+function saw(req, res) {
   const msg = 'saw ' + req.method + ' ' + req.url
   res.statusCode = 200
   res.setHeader('Content-Type', 'text/plain')
   res.end(msg)
 }
 
-function sendParams (req, res) {
+function sendParams(req, res) {
   res.statusCode = 200
   res.setHeader('Content-Type', 'application/json')
   res.end(JSON.stringify(req.params))

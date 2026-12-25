@@ -10,7 +10,7 @@ expectTypeOf(router.stack).toEqualTypeOf<Router.Layer[]>()
 expectTypeOf(route.stack).toEqualTypeOf<Router.Layer[]>()
 expectTypeOf<Route.Layer>().toEqualTypeOf<Router.Layer>()
 
-router.stack.forEach(layer => {
+router.stack.forEach((layer) => {
   expectTypeOf(layer.name).toBeString()
   expectTypeOf(layer.rawPath).toEqualTypeOf<string | RegExp | Array<string | RegExp>>()
   expectTypeOf(layer.method).toEqualTypeOf<Router.Method | undefined>()
@@ -34,7 +34,7 @@ router.stack.forEach(layer => {
   expectTypeOf(layer.keys)
   layer.match(null)
   layer.match(undefined)
-  layer.matchers.forEach(match => {
+  layer.matchers.forEach((match) => {
     const result = match('/users/123')
     if (result) {
       expectTypeOf(result.path).toBeString()
@@ -51,7 +51,7 @@ router.stack.forEach(layer => {
 })
 
 router.get('/users/:id', (req, res, next) => {
-  router.stack.forEach(layer => {
+  router.stack.forEach((layer) => {
     layer.handleRequest(req, res, next)
     layer.handleError('failure', req, res, next)
   })
