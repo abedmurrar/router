@@ -38,11 +38,15 @@ router.use((req, res, next) => {
   expectTypeOf(next).toEqualTypeOf<NextFunction>()
 }, handler)
 
-router.get('/', (req, res, next) => {
-  expectTypeOf(req).toEqualTypeOf<Request>()
-  expectTypeOf(res).toEqualTypeOf<Response>()
-  next()
-}, handler)
+router.get(
+  '/',
+  (req, res, next) => {
+    expectTypeOf(req).toEqualTypeOf<Request>()
+    expectTypeOf(res).toEqualTypeOf<Response>()
+    next()
+  },
+  handler
+)
 
 route.get((req, res, next) => {
   expectTypeOf(req).toEqualTypeOf<Request>()

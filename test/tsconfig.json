@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2024",
+    "lib": ["es2024"],
+    "types": ["node"],
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": false
+  },
+  "include": ["../index.d.ts", "../lib/**/*.d.ts", "**/*.ts", "**/*.cts", "**/*.mts"],
+  "exclude": ["types/augmentation.ts"]
+}

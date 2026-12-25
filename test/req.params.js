@@ -1,4 +1,4 @@
-const { it, describe } = require('mocha')
+const { it, describe } = require('node:test')
 const Router = require('..')
 const utils = require('./support/utils')
 
@@ -6,18 +6,16 @@ const createServer = utils.createServer
 const request = utils.request
 
 describe('req.params', function () {
-  it('should default to empty object', function (done) {
+  it('should default to empty object', function (t, done) {
     const router = Router()
     const server = createServer(router)
 
     router.get('/', sawParams)
 
-    request(server)
-      .get('/')
-      .expect(200, '{}', done)
+    request(server).get('/').expect(200, '{}', done)
   })
 
-  it('should not exist outside the router', function (done) {
+  it('should not exist outside the router', function (t, done) {
     const router = Router()
     const server = createServer(function (req, res, next) {
       router(req, res, function (err) {
@@ -28,13 +26,10 @@ describe('req.params', function () {
 
     router.get('/', hitParams(1))
 
-    request(server)
-      .get('/')
-      .expect('x-params-1', '{}')
-      .expect(200, '', done)
+    request(server).get('/').expect('x-params-1', '{}').expect(200, '', done)
   })
 
-  it('should overwrite value outside the router', function (done) {
+  it('should overwrite value outside the router', function (t, done) {
     const router = Router()
     const server = createServer(function (req, res, next) {
       req.params = { foo: 'bar' }
@@ -43,12 +38,10 @@ describe('req.params', function () {
 
     router.get('/', sawParams)
 
-    request(server)
-      .get('/')
-      .expect(200, '{}', done)
+    request(server).get('/').expect(200, '{}', done)
   })
 
-  it('should restore previous value outside the router', function (done) {
+  it('should restore previous value outside the router', function (t, done) {
     const router = Router()
     const server = createServer(function (req, res, next) {
       req.params = { foo: 'bar' }
@@ -61,14 +54,11 @@ describe('req.params', function () {
 
     router.get('/', hitParams(1))
 
-    request(server)
-      .get('/')
-      .expect('x-params-1', '{}')
-      .expect(200, '{"foo":"bar"}', done)
+    request(server).get('/').expect('x-params-1', '{}').expect(200, '{"foo":"bar"}', done)
   })
 
   describe('when "mergeParams: true"', function () {
-    it('should merge outside object with params', function (done) {
+    it('should merge outside object with params', function (t, done) {
       const router = Router({ mergeParams: true })
       const server = createServer(function (req, res, next) {
         req.params = { foo: 'bar' }
@@ -87,7 +77,7 @@ describe('req.params', function () {
         .expect(200, '{"foo":"bar"}', done)
     })
 
-    it('should ignore non-object outside object', function (done) {
+    it('should ignore non-object outside object', function (t, done) {
       const router = Router({ mergeParams: true })
       const server = createServer(function (req, res, next) {
         req.params = 42
@@ -100,13 +90,10 @@ describe('req.params', function () {
 
       router.get('/:fizz', hitParams(1))
 
-      request(server)
-        .get('/buzz')
-        .expect('x-params-1', '{"fizz":"buzz"}')
-        .expect(200, '42', done)
+      request(server).get('/buzz').expect('x-params-1', '{"fizz":"buzz"}').expect(200, '42', done)
     })
 
-    it('should overwrite outside keys that are the same', function (done) {
+    it('should overwrite outside keys that are the same', function (t, done) {
       const router = Router({ mergeParams: true })
       const server = createServer(function (req, res, next) {
         req.params = { foo: 'bar' }
@@ -119,14 +106,11 @@ describe('req.params', function () {
 
       router.get('/:foo', hitParams(1))
 
-      request(server)
-        .get('/buzz')
-        .expect('x-params-1', '{"foo":"buzz"}')
-        .expect(200, '{"foo":"bar"}', done)
+      request(server).get('/buzz').expect('x-params-1', '{"foo":"buzz"}').expect(200, '{"foo":"bar"}', done)
     })
 
     describe('with numeric properties in req.params', function () {
-      it('should merge numeric properties by offsetting', function (done) {
+      it('should merge numeric properties by offsetting', function (t, done) {
         const router = Router({ mergeParams: true })
         const server = createServer(function (req, res, next) {
           req.params = { 0: 'foo', 1: 'bar' }
@@ -145,7 +129,7 @@ describe('req.params', function () {
           .expect(200, '{"0":"foo","1":"bar"}', done)
       })
 
-      it('should merge with same numeric properties', function (done) {
+      it('should merge with same numeric properties', function (t, done) {
         const router = Router({ mergeParams: true })
         const server = createServer(function (req, res, next) {
           req.params = { 0: 'foo' }
@@ -158,24 +142,21 @@ describe('req.params', function () {
 
         router.get(/\/([^/]*)/, hitParams(1))
 
-        request(server)
-          .get('/bar')
-          .expect('x-params-1', '{"0":"foo","1":"bar"}')
-          .expect(200, '{"0":"foo"}', done)
+        request(server).get('/bar').expect('x-params-1', '{"0":"foo","1":"bar"}').expect(200, '{"0":"foo"}', done)
       })
     })
   })
 })
 
-function hitParams (num) {
+function hitParams(num) {
   const name = 'x-params-' + String(num)
-  return function hit (req, res, next) {
+  return function hit(req, res, next) {
     res.setHeader(name, JSON.stringify(req.params))
     next()
   }
 }
 
-function sawParams (req, res) {
+function sawParams(req, res) {
   res.statusCode = 200
   res.setHeader('Content-Type', 'application/json')
   res.end(JSON.stringify(req.params))

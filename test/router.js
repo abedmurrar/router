@@ -1,4 +1,5 @@
-const { it, describe } = require('mocha')
+const { it, describe } = require('node:test')
+const { Buffer } = require('node:buffer')
 const series = require('run-series')
 const Router = require('..')
 const utils = require('./support/utils')
@@ -20,15 +21,17 @@ describe('Router', function () {
   })
 
   it('should return a function using new', function () {
-    assert.equal(typeof (new Router()), 'function')
+    assert.equal(typeof new Router(), 'function')
   })
 
   it('should reject missing callback', function () {
     const router = new Router()
-    assert.throws(function () { router({}, {}) }, /argument callback is required/)
+    assert.throws(function () {
+      router({}, {})
+    }, /argument callback is required/)
   })
 
-  it('should invoke callback without "req.url"', function (done) {
+  it('should invoke callback without "req.url"', function (t, done) {
     const router = new Router()
     router.use(saw)
     router({}, {}, done)
@@ -40,113 +43,98 @@ describe('Router', function () {
       assert.equal(router.all('/', helloWorld), router)
     })
 
-    it('should respond to all methods', function (done) {
+    it('should respond to all methods', function (t, done) {
       const router = new Router()
       const server = createServer(router)
       router.all('/', helloWorld)
 
-      series(methods.map(function (method) {
-        return function (cb) {
-          if (method === 'connect') {
-            // CONNECT is tricky and supertest doesn't support it
-            return cb()
-          }
-          if (method === 'query' && process.version.startsWith('v21')) {
-            return cb()
-          }
+      series(
+        methods.map(function (method) {
+          return function (cb) {
+            if (method === 'connect') {
+              // CONNECT is tricky and supertest doesn't support it
+              return cb()
+            }
+            if (method === 'query' && process.version.startsWith('v21')) {
+              return cb()
+            }
 
-          const body = method !== 'head'
-            ? shouldHaveBody(Buffer.from('hello, world'))
-            : shouldNotHaveBody()
+            const body = method !== 'head' ? shouldHaveBody(Buffer.from('hello, world')) : shouldNotHaveBody()
 
-          request(server)[method]('/')
-            .expect(200)
-            .expect(body)
-            .end(cb)
-        }
-      }), done)
+            request(server)[method]('/').expect(200).expect(body).end(cb)
+          }
+        }),
+        done
+      )
     })
 
-    it('should support array of paths', function (done) {
+    it('should support array of paths', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.all(['/foo', '/bar'], saw)
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(200, 'saw GET /foo', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/bar')
-            .expect(200, 'saw GET /bar', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/foo').expect(200, 'saw GET /foo', cb)
+          },
+          function (cb) {
+            request(server).get('/bar').expect(200, 'saw GET /bar', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should support regexp path', function (done) {
+    it('should support regexp path', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.all(/^\/[a-z]oo$/, saw)
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(200, 'saw GET /foo', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/zoo')
-            .expect(200, 'saw GET /zoo', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/foo').expect(200, 'saw GET /foo', cb)
+          },
+          function (cb) {
+            request(server).get('/zoo').expect(200, 'saw GET /zoo', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should support parameterized path', function (done) {
+    it('should support parameterized path', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.all('/:thing', saw)
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(200, 'saw GET /foo', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/bar')
-            .expect(200, 'saw GET /bar', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo/bar')
-            .expect(404, cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/foo').expect(200, 'saw GET /foo', cb)
+          },
+          function (cb) {
+            request(server).get('/bar').expect(200, 'saw GET /bar', cb)
+          },
+          function (cb) {
+            request(server).get('/foo/bar').expect(404, cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should not stack overflow with many registered routes', function (done) {
-      this.timeout(5000) // long-running test
-
+    it('should not stack overflow with many registered routes', { timeout: 5000 }, function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
@@ -156,325 +144,283 @@ describe('Router', function () {
 
       router.get('/', helloWorld)
 
-      request(server)
-        .get('/')
-        .expect(200, 'hello, world', done)
+      request(server).get('/').expect(200, 'hello, world', done)
     })
 
-    it('should not stack overflow with a large sync stack', function (done) {
-      this.timeout(5000) // long-running test
-
+    it('should not stack overflow with a large sync stack', { timeout: 5000 }, function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       for (let i = 0; i < 6000; i++) {
-        router.get('/foo', function (req, res, next) { next() })
+        router.get('/foo', function (req, res, next) {
+          next()
+        })
       }
 
       router.get('/foo', helloWorld)
 
-      request(server)
-        .get('/foo')
-        .expect(200, 'hello, world', done)
+      request(server).get('/foo').expect(200, 'hello, world', done)
     })
 
     describe('with "caseSensitive" option', function () {
-      it('should not match paths case-sensitively by default', function (done) {
+      it('should not match paths case-sensitively by default', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.all('/foo/bar', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo/bar')
-              .expect(200, 'saw GET /foo/bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/bar')
-              .expect(200, 'saw GET /FOO/bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/BAR')
-              .expect(200, 'saw GET /FOO/BAR', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo/bar').expect(200, 'saw GET /foo/bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/bar').expect(200, 'saw GET /FOO/bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/BAR').expect(200, 'saw GET /FOO/BAR', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should not match paths case-sensitively when false', function (done) {
+      it('should not match paths case-sensitively when false', function (t, done) {
         const router = new Router({ caseSensitive: false })
         const server = createServer(router)
 
         router.all('/foo/bar', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo/bar')
-              .expect(200, 'saw GET /foo/bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/bar')
-              .expect(200, 'saw GET /FOO/bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/BAR')
-              .expect(200, 'saw GET /FOO/BAR', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo/bar').expect(200, 'saw GET /foo/bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/bar').expect(200, 'saw GET /FOO/bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/BAR').expect(200, 'saw GET /FOO/BAR', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should match paths case-sensitively when true', function (done) {
+      it('should match paths case-sensitively when true', function (t, done) {
         const router = new Router({ caseSensitive: true })
         const server = createServer(router)
 
         router.all('/foo/bar', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo/bar')
-              .expect(200, 'saw GET /foo/bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/bar')
-              .expect(404, cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/BAR')
-              .expect(404, cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo/bar').expect(200, 'saw GET /foo/bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/bar').expect(404, cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/BAR').expect(404, cb)
+            }
+          ],
+          done
+        )
       })
     })
 
     describe('with "strict" option', function () {
-      it('should accept optional trailing slashes by default', function (done) {
+      it('should accept optional trailing slashes by default', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.all('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo')
-              .expect(200, 'saw GET /foo', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/foo/')
-              .expect(200, 'saw GET /foo/', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo').expect(200, 'saw GET /foo', cb)
+            },
+            function (cb) {
+              request(server).get('/foo/').expect(200, 'saw GET /foo/', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should accept optional trailing slashes when false', function (done) {
+      it('should accept optional trailing slashes when false', function (t, done) {
         const router = new Router({ strict: false })
         const server = createServer(router)
 
         router.all('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo')
-              .expect(200, 'saw GET /foo', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/foo/')
-              .expect(200, 'saw GET /foo/', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo').expect(200, 'saw GET /foo', cb)
+            },
+            function (cb) {
+              request(server).get('/foo/').expect(200, 'saw GET /foo/', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should not accept optional trailing slashes when true', function (done) {
+      it('should not accept optional trailing slashes when true', function (t, done) {
         const router = new Router({ strict: true })
         const server = createServer(router)
 
         router.all('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo')
-              .expect(200, 'saw GET /foo', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/foo/')
-              .expect(404, cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo').expect(200, 'saw GET /foo', cb)
+            },
+            function (cb) {
+              request(server).get('/foo/').expect(404, cb)
+            }
+          ],
+          done
+        )
       })
     })
   })
 
-  methods.slice().sort().forEach(function (method) {
-    if (method === 'connect') {
-      // CONNECT is tricky and supertest doesn't support it
-      return
-    }
-    if (method === 'query' && process.version.startsWith('v21')) {
-      return
-    }
+  methods
+    .slice()
+    .sort()
+    .forEach(function (method) {
+      if (method === 'connect') {
+        // CONNECT is tricky and supertest doesn't support it
+        return
+      }
+      if (method === 'query' && process.version.startsWith('v21')) {
+        return
+      }
 
-    const body = method !== 'head'
-      ? shouldHaveBody(Buffer.from('hello, world'))
-      : shouldNotHaveBody()
+      const body = method !== 'head' ? shouldHaveBody(Buffer.from('hello, world')) : shouldNotHaveBody()
 
-    describe('.' + method + '(path, ...fn)', function () {
-      it('should be chainable', function () {
-        const router = new Router()
-        assert.equal(router[method]('/', helloWorld), router)
-      })
-
-      it('should respond to a ' + method.toUpperCase() + ' request', function (done) {
-        const router = new Router()
-        const server = createServer(router)
-
-        router[method]('/', helloWorld)
-
-        request(server)[method]('/')
-          .expect(200)
-          .expect(body)
-          .end(done)
-      })
-
-      it('should reject invalid fn', function () {
-        const router = new Router()
-        assert.throws(router[method].bind(router, '/', 2), /argument handler must be a function/)
-      })
-
-      it('should support array of paths', function (done) {
-        const router = new Router()
-        const server = createServer(router)
-
-        router[method](['/foo', '/bar'], createHitHandle(1), helloWorld)
-
-        series([
-          function (cb) {
-            request(server)[method]('/')
-              .expect(404)
-              .expect(shouldNotHitHandle(1))
-              .end(cb)
-          },
-          function (cb) {
-            request(server)[method]('/foo')
-              .expect(200)
-              .expect(shouldHitHandle(1))
-              .expect(body)
-              .end(cb)
-          },
-          function (cb) {
-            request(server)[method]('/bar')
-              .expect(200)
-              .expect(shouldHitHandle(1))
-              .expect(body)
-              .end(cb)
-          }
-        ], done)
-      })
-
-      it('should support parameterized path', function (done) {
-        const router = new Router()
-        const server = createServer(router)
-
-        router[method]('/:thing', createHitHandle(1), helloWorld)
-
-        series([
-          function (cb) {
-            request(server)[method]('/')
-              .expect(404)
-              .expect(shouldNotHitHandle(1))
-              .end(cb)
-          },
-          function (cb) {
-            request(server)[method]('/foo')
-              .expect(200)
-              .expect(shouldHitHandle(1))
-              .expect(body)
-              .end(cb)
-          },
-          function (cb) {
-            request(server)[method]('/bar')
-              .expect(200)
-              .expect(shouldHitHandle(1))
-              .expect(body)
-              .end(cb)
-          },
-          function (cb) {
-            request(server)[method]('/foo/bar')
-              .expect(404)
-              .expect(shouldNotHitHandle(1))
-              .end(cb)
-          }
-        ], done)
-      })
-
-      it('should accept multiple arguments', function (done) {
-        const router = new Router()
-        const server = createServer(router)
-
-        router[method]('/', createHitHandle(1), createHitHandle(2), helloWorld)
-
-        request(server)[method]('/')
-          .expect(200)
-          .expect(shouldHitHandle(1))
-          .expect(shouldHitHandle(2))
-          .expect(body)
-          .end(done)
-      })
-
-      describe('req.baseUrl', function () {
-        it('should be empty', function (done) {
+      describe('.' + method + '(path, ...fn)', function () {
+        it('should be chainable', function () {
           const router = new Router()
-          const server = createServer(router)
-
-          router[method]('/foo', function handle (req, res) {
-            res.setHeader('x-url-base', JSON.stringify(req.baseUrl))
-            res.end()
-          })
-
-          request(server)[method]('/foo')
-            .expect('x-url-base', '""')
-            .expect(200, done)
-        })
-      })
-
-      describe('req.route', function () {
-        it('should be a Route', function (done) {
-          const router = new Router()
-          const server = createServer(router)
-
-          router[method]('/foo', function handle (req, res) {
-            res.setHeader('x-is-route', String(req.route instanceof Router.Route))
-            res.end()
-          })
-
-          request(server)[method]('/foo')
-            .expect('x-is-route', 'true')
-            .expect(200, done)
+          assert.equal(router[method]('/', helloWorld), router)
         })
 
-        it('should be the matched route', function (done) {
+        it('should respond to a ' + method.toUpperCase() + ' request', function (t, done) {
           const router = new Router()
           const server = createServer(router)
 
-          router[method]('/foo', function handle (req, res) {
-            res.setHeader('x-is-route', String(req.route.path === '/foo'))
-            res.end()
+          router[method]('/', helloWorld)
+
+          request(server)[method]('/').expect(200).expect(body).end(done)
+        })
+
+        it('should reject invalid fn', function () {
+          const router = new Router()
+          assert.throws(router[method].bind(router, '/', 2), /argument handler must be a function/)
+        })
+
+        it('should support array of paths', function (t, done) {
+          const router = new Router()
+          const server = createServer(router)
+
+          router[method](['/foo', '/bar'], createHitHandle(1), helloWorld)
+
+          series(
+            [
+              function (cb) {
+                request(server)[method]('/').expect(404).expect(shouldNotHitHandle(1)).end(cb)
+              },
+              function (cb) {
+                request(server)[method]('/foo').expect(200).expect(shouldHitHandle(1)).expect(body).end(cb)
+              },
+              function (cb) {
+                request(server)[method]('/bar').expect(200).expect(shouldHitHandle(1)).expect(body).end(cb)
+              }
+            ],
+            done
+          )
+        })
+
+        it('should support parameterized path', function (t, done) {
+          const router = new Router()
+          const server = createServer(router)
+
+          router[method]('/:thing', createHitHandle(1), helloWorld)
+
+          series(
+            [
+              function (cb) {
+                request(server)[method]('/').expect(404).expect(shouldNotHitHandle(1)).end(cb)
+              },
+              function (cb) {
+                request(server)[method]('/foo').expect(200).expect(shouldHitHandle(1)).expect(body).end(cb)
+              },
+              function (cb) {
+                request(server)[method]('/bar').expect(200).expect(shouldHitHandle(1)).expect(body).end(cb)
+              },
+              function (cb) {
+                request(server)[method]('/foo/bar').expect(404).expect(shouldNotHitHandle(1)).end(cb)
+              }
+            ],
+            done
+          )
+        })
+
+        it('should accept multiple arguments', function (t, done) {
+          const router = new Router()
+          const server = createServer(router)
+
+          router[method]('/', createHitHandle(1), createHitHandle(2), helloWorld)
+
+          request(server)
+            [method]('/')
+            .expect(200)
+            .expect(shouldHitHandle(1))
+            .expect(shouldHitHandle(2))
+            .expect(body)
+            .end(done)
+        })
+
+        describe('req.baseUrl', function () {
+          it('should be empty', function (t, done) {
+            const router = new Router()
+            const server = createServer(router)
+
+            router[method]('/foo', function handle(req, res) {
+              res.setHeader('x-url-base', JSON.stringify(req.baseUrl))
+              res.end()
+            })
+
+            request(server)[method]('/foo').expect('x-url-base', '""').expect(200, done)
+          })
+        })
+
+        describe('req.route', function () {
+          it('should be a Route', function (t, done) {
+            const router = new Router()
+            const server = createServer(router)
+
+            router[method]('/foo', function handle(req, res) {
+              res.setHeader('x-is-route', String(req.route instanceof Router.Route))
+              res.end()
+            })
+
+            request(server)[method]('/foo').expect('x-is-route', 'true').expect(200, done)
           })
 
-          request(server)[method]('/foo')
-            .expect('x-is-route', 'true')
-            .expect(200, done)
+          it('should be the matched route', function (t, done) {
+            const router = new Router()
+            const server = createServer(router)
+
+            router[method]('/foo', function handle(req, res) {
+              res.setHeader('x-is-route', String(req.route.path === '/foo'))
+              res.end()
+            })
+
+            request(server)[method]('/foo').expect('x-is-route', 'true').expect(200, done)
+          })
         })
       })
     })
-  })
 
   describe('.use(...fn)', function () {
     it('should reject missing functions', function () {
@@ -500,51 +446,44 @@ describe('Router', function () {
       assert.equal(router.use(helloWorld), router)
     })
 
-    it('should invoke function for all requests', function (done) {
+    it('should invoke function for all requests', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.use(saw)
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(200, 'saw GET /', cb)
-        },
-        function (cb) {
-          request(server)
-            .put('/')
-            .expect(200, 'saw PUT /', cb)
-        },
-        function (cb) {
-          request(server)
-            .post('/foo')
-            .expect(200, 'saw POST /foo', cb)
-        },
-        function (cb) {
-          rawrequest(server)
-            .options('*')
-            .expect(200, 'saw OPTIONS *', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(200, 'saw GET /', cb)
+          },
+          function (cb) {
+            request(server).put('/').expect(200, 'saw PUT /', cb)
+          },
+          function (cb) {
+            request(server).post('/foo').expect(200, 'saw POST /foo', cb)
+          },
+          function (cb) {
+            rawrequest(server).options('*').expect(200, 'saw OPTIONS *', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should not invoke for blank URLs', function (done) {
+    it('should not invoke for blank URLs', function (t, done) {
       const router = new Router()
-      const server = createServer(function hander (req, res, next) {
+      const server = createServer(function hander(req, res, next) {
         req.url = ''
         router(req, res, next)
       })
 
       router.use(saw)
 
-      request(server)
-        .get('/')
-        .expect(404, done)
+      request(server).get('/').expect(404, done)
     })
 
-    it('should support another router', function (done) {
+    it('should support another router', function (t, done) {
       const inner = new Router()
       const router = new Router()
       const server = createServer(router)
@@ -552,38 +491,28 @@ describe('Router', function () {
       inner.use(saw)
       router.use(inner)
 
-      request(server)
-        .get('/')
-        .expect(200, 'saw GET /', done)
+      request(server).get('/').expect(200, 'saw GET /', done)
     })
 
-    it('should accept multiple arguments', function (done) {
+    it('should accept multiple arguments', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.use(createHitHandle(1), createHitHandle(2), helloWorld)
 
-      request(server)
-        .get('/')
-        .expect(shouldHitHandle(1))
-        .expect(shouldHitHandle(2))
-        .expect(200, 'hello, world', done)
+      request(server).get('/').expect(shouldHitHandle(1)).expect(shouldHitHandle(2)).expect(200, 'hello, world', done)
     })
 
-    it('should accept single array of middleware', function (done) {
+    it('should accept single array of middleware', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.use([createHitHandle(1), createHitHandle(2), helloWorld])
 
-      request(server)
-        .get('/')
-        .expect(shouldHitHandle(1))
-        .expect(shouldHitHandle(2))
-        .expect(200, 'hello, world', done)
+      request(server).get('/').expect(shouldHitHandle(1)).expect(shouldHitHandle(2)).expect(200, 'hello, world', done)
     })
 
-    it('should accept nested arrays of middleware', function (done) {
+    it('should accept nested arrays of middleware', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
@@ -597,106 +526,93 @@ describe('Router', function () {
         .expect(200, 'hello, world', done)
     })
 
-    it('should not invoke singular error function', function (done) {
+    it('should not invoke singular error function', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.use(function handleError (err, req, res, next) {
+      router.use(function handleError(err, req, res, next) {
         throw err || new Error('boom!')
       })
 
-      request(server)
-        .get('/')
-        .expect(404, done)
+      request(server).get('/').expect(404, done)
     })
 
-    it('should not stack overflow with a large sync stack', function (done) {
-      this.timeout(5000) // long-running test
-
+    it('should not stack overflow with a large sync stack', { timeout: 5000 }, function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       for (let i = 0; i < 6000; i++) {
-        router.use(function (req, res, next) { next() })
+        router.use(function (req, res, next) {
+          next()
+        })
       }
 
       router.use(helloWorld)
 
-      request(server)
-        .get('/')
-        .expect(200, 'hello, world', done)
+      request(server).get('/').expect(200, 'hello, world', done)
     })
 
     describe('error handling', function () {
-      it('should invoke error function after next(err)', function (done) {
+      it('should invoke error function after next(err)', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use(function handle (req, res, next) {
+        router.use(function handle(req, res, next) {
           next(new Error('boom!'))
         })
 
         router.use(sawError)
 
-        request(server)
-          .get('/')
-          .expect(200, 'saw Error: boom!', done)
+        request(server).get('/').expect(200, 'saw Error: boom!', done)
       })
 
-      it('should invoke error function after throw err', function (done) {
+      it('should invoke error function after throw err', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use(function handle (req, res, next) {
+        router.use(function handle(req, res, next) {
           throw new Error('boom!')
         })
 
         router.use(sawError)
 
-        request(server)
-          .get('/')
-          .expect(200, 'saw Error: boom!', done)
+        request(server).get('/').expect(200, 'saw Error: boom!', done)
       })
 
-      it('should not invoke error functions above function', function (done) {
+      it('should not invoke error functions above function', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.use(sawError)
 
-        router.use(function handle (req, res, next) {
+        router.use(function handle(req, res, next) {
           throw new Error('boom!')
         })
 
-        request(server)
-          .get('/')
-          .expect(500, done)
+        request(server).get('/').expect(500, done)
       })
     })
 
     describe('next("route")', function () {
-      it('should invoke next handler', function (done) {
+      it('should invoke next handler', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use(function handle (req, res, next) {
+        router.use(function handle(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         })
 
         router.use(saw)
 
-        request(server)
-          .get('/')
-          .expect('x-next', 'route')
-          .expect(200, 'saw GET /', done)
+        request(server).get('/').expect('x-next', 'route').expect(200, 'saw GET /', done)
       })
 
-      it('should invoke next function', function (done) {
+      it('should invoke next function', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        function goNext (req, res, next) {
+        function goNext(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         }
@@ -711,30 +627,27 @@ describe('Router', function () {
           .expect(200, 'saw GET /', done)
       })
 
-      it('should not invoke error handlers', function (done) {
+      it('should not invoke error handlers', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use(function handle (req, res, next) {
+        router.use(function handle(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         })
 
         router.use(sawError)
 
-        request(server)
-          .get('/')
-          .expect('x-next', 'route')
-          .expect(404, done)
+        request(server).get('/').expect('x-next', 'route').expect(404, done)
       })
     })
 
     describe('next("router")', function () {
-      it('should exit the router', function (done) {
+      it('should exit the router', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        function handle (req, res, next) {
+        function handle(req, res, next) {
           res.setHeader('x-next', 'router')
           next('router')
         }
@@ -742,67 +655,56 @@ describe('Router', function () {
         router.use(handle, createHitHandle(1))
         router.use(saw)
 
-        request(server)
-          .get('/')
-          .expect('x-next', 'router')
-          .expect(shouldNotHitHandle(1))
-          .expect(404, done)
+        request(server).get('/').expect('x-next', 'router').expect(shouldNotHitHandle(1)).expect(404, done)
       })
 
-      it('should not invoke error handlers', function (done) {
+      it('should not invoke error handlers', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use(function handle (req, res, next) {
+        router.use(function handle(req, res, next) {
           res.setHeader('x-next', 'router')
           next('route')
         })
 
         router.use(sawError)
 
-        request(server)
-          .get('/')
-          .expect('x-next', 'router')
-          .expect(404, done)
+        request(server).get('/').expect('x-next', 'router').expect(404, done)
       })
     })
 
     describe('promise support', function () {
-      it('should pass rejected promise value', function (done) {
+      it('should pass rejected promise value', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use(function createError (req, res, next) {
+        router.use(function createError(req, res, next) {
           return Promise.reject(new Error('boom!'))
         })
 
         router.use(sawError)
 
-        request(server)
-          .get('/')
-          .expect(200, 'saw Error: boom!', done)
+        request(server).get('/').expect(200, 'saw Error: boom!', done)
       })
 
-      it('should pass rejected promise without value', function (done) {
+      it('should pass rejected promise without value', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use(function createError (req, res, next) {
+        router.use(function createError(req, res, next) {
           return Promise.reject() // eslint-disable-line prefer-promise-reject-errors
         })
 
         router.use(sawError)
 
-        request(server)
-          .get('/')
-          .expect(200, 'saw Error: Rejected promise', done)
+        request(server).get('/').expect(200, 'saw Error: Rejected promise', done)
       })
 
-      it('should ignore resolved promise', function (done) {
+      it('should ignore resolved promise', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use(function createError (req, res, next) {
+        router.use(function createError(req, res, next) {
           saw(req, res)
           return Promise.resolve('foo')
         })
@@ -811,59 +713,53 @@ describe('Router', function () {
           done(new Error('Unexpected middleware invoke'))
         })
 
-        request(server)
-          .get('/foo')
-          .expect(200, 'saw GET /foo', done)
+        request(server).get('/foo').expect(200, 'saw GET /foo', done)
       })
 
       describe('error handling', function () {
-        it('should pass rejected promise value', function (done) {
+        it('should pass rejected promise value', function (t, done) {
           const router = new Router()
           const server = createServer(router)
 
-          router.use(function createError (req, res, next) {
+          router.use(function createError(req, res, next) {
             return Promise.reject(new Error('boom!'))
           })
 
-          router.use(function handleError (err, req, res, next) {
+          router.use(function handleError(err, req, res, next) {
             return Promise.reject(new Error('caught: ' + err.message))
           })
 
           router.use(sawError)
 
-          request(server)
-            .get('/')
-            .expect(200, 'saw Error: caught: boom!', done)
+          request(server).get('/').expect(200, 'saw Error: caught: boom!', done)
         })
 
-        it('should pass rejected promise without value', function (done) {
+        it('should pass rejected promise without value', function (t, done) {
           const router = new Router()
           const server = createServer(router)
 
-          router.use(function createError (req, res, next) {
+          router.use(function createError(req, res, next) {
             return Promise.reject() // eslint-disable-line prefer-promise-reject-errors
           })
 
-          router.use(function handleError (err, req, res, next) {
+          router.use(function handleError(err, req, res, next) {
             return Promise.reject(new Error('caught: ' + err.message))
           })
 
           router.use(sawError)
 
-          request(server)
-            .get('/')
-            .expect(200, 'saw Error: caught: Rejected promise', done)
+          request(server).get('/').expect(200, 'saw Error: caught: Rejected promise', done)
         })
 
-        it('should ignore resolved promise', function (done) {
+        it('should ignore resolved promise', function (t, done) {
           const router = new Router()
           const server = createServer(router)
 
-          router.use(function createError (req, res, next) {
+          router.use(function createError(req, res, next) {
             return Promise.reject(new Error('boom!'))
           })
 
-          router.use(function handleError (err, req, res, next) {
+          router.use(function handleError(err, req, res, next) {
             sawError(err, req, res, next)
             return Promise.resolve('foo')
           })
@@ -872,23 +768,19 @@ describe('Router', function () {
             done(new Error('Unexpected middleware invoke'))
           })
 
-          request(server)
-            .get('/foo')
-            .expect(200, 'saw Error: boom!', done)
+          request(server).get('/foo').expect(200, 'saw Error: boom!', done)
         })
       })
     })
 
     describe('req.baseUrl', function () {
-      it('should be empty', function (done) {
+      it('should be empty', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.use(sawBase)
 
-        request(server)
-          .get('/foo/bar')
-          .expect(200, 'saw ', done)
+        request(server).get('/foo/bar').expect(200, 'saw ', done)
       })
     })
   })
@@ -899,164 +791,144 @@ describe('Router', function () {
       assert.equal(router.use('/', helloWorld), router)
     })
 
-    it('should invoke when req.url starts with path', function (done) {
+    it('should invoke when req.url starts with path', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.use('/foo', saw)
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .post('/foo')
-            .expect(200, 'saw POST /', cb)
-        },
-        function (cb) {
-          request(server)
-            .post('/foo/bar')
-            .expect(200, 'saw POST /bar', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).post('/foo').expect(200, 'saw POST /', cb)
+          },
+          function (cb) {
+            request(server).post('/foo/bar').expect(200, 'saw POST /bar', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should match if path has trailing slash', function (done) {
+    it('should match if path has trailing slash', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.use('/foo/', saw)
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .post('/foo')
-            .expect(200, 'saw POST /', cb)
-        },
-        function (cb) {
-          request(server)
-            .post('/foo/bar')
-            .expect(200, 'saw POST /bar', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).post('/foo').expect(200, 'saw POST /', cb)
+          },
+          function (cb) {
+            request(server).post('/foo/bar').expect(200, 'saw POST /bar', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should support array of paths', function (done) {
+    it('should support array of paths', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.use(['/foo/', '/bar'], saw)
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(200, 'saw GET /', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/bar')
-            .expect(200, 'saw GET /', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/foo').expect(200, 'saw GET /', cb)
+          },
+          function (cb) {
+            request(server).get('/bar').expect(200, 'saw GET /', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should support regexp path', function (done) {
+    it('should support regexp path', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.use(/^\/[a-z]oo$/, saw)
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(200, 'saw GET /', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/fooo')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/zoo/bear')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/get/zoo')
-            .expect(404, cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/foo').expect(200, 'saw GET /', cb)
+          },
+          function (cb) {
+            request(server).get('/fooo').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/zoo/bear').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/get/zoo').expect(404, cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should support regexp path with params', function (done) {
+    it('should support regexp path with params', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
-      router.use(/^\/([a-z]oo)$/, function (req, res, next) {
-        createHitHandle(req.params[0])(req, res, next)
-      }, saw)
+      router.use(
+        /^\/([a-z]oo)$/,
+        function (req, res, next) {
+          createHitHandle(req.params[0])(req, res, next)
+        },
+        saw
+      )
 
-      router.use(/^\/([a-z]oo)\/(?<animal>bear)$/, function (req, res, next) {
-        createHitHandle(req.params[0] + req.params.animal)(req, res, next)
-      }, saw)
+      router.use(
+        /^\/([a-z]oo)\/(?<animal>bear)$/,
+        function (req, res, next) {
+          createHitHandle(req.params[0] + req.params.animal)(req, res, next)
+        },
+        saw
+      )
 
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(shouldHitHandle('foo'))
-            .expect(200, 'saw GET /', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/zoo')
-            .expect(shouldHitHandle('zoo'))
-            .expect(200, 'saw GET /', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/fooo')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/zoo/bear')
-            .expect(shouldHitHandle('zoobear'))
-            .expect(200, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/get/zoo')
-            .expect(404, cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/foo').expect(shouldHitHandle('foo')).expect(200, 'saw GET /', cb)
+          },
+          function (cb) {
+            request(server).get('/zoo').expect(shouldHitHandle('zoo')).expect(200, 'saw GET /', cb)
+          },
+          function (cb) {
+            request(server).get('/fooo').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/zoo/bear').expect(shouldHitHandle('zoobear')).expect(200, cb)
+          },
+          function (cb) {
+            request(server).get('/get/zoo').expect(404, cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should ensure regexp matches path prefix', function (done) {
+    it('should ensure regexp matches path prefix', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
@@ -1073,36 +945,31 @@ describe('Router', function () {
         .expect(200, done)
     })
 
-    it('should support parameterized path', function (done) {
+    it('should support parameterized path', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
       router.use('/:thing', saw)
-      series([
-        function (cb) {
-          request(server)
-            .get('/')
-            .expect(404, cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo')
-            .expect(200, 'saw GET /', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/bar')
-            .expect(200, 'saw GET /', cb)
-        },
-        function (cb) {
-          request(server)
-            .get('/foo/bar')
-            .expect(200, 'saw GET /bar', cb)
-        }
-      ], done)
+      series(
+        [
+          function (cb) {
+            request(server).get('/').expect(404, cb)
+          },
+          function (cb) {
+            request(server).get('/foo').expect(200, 'saw GET /', cb)
+          },
+          function (cb) {
+            request(server).get('/bar').expect(200, 'saw GET /', cb)
+          },
+          function (cb) {
+            request(server).get('/foo/bar').expect(200, 'saw GET /bar', cb)
+          }
+        ],
+        done
+      )
     })
 
-    it('should accept multiple arguments', function (done) {
+    it('should accept multiple arguments', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
@@ -1116,161 +983,146 @@ describe('Router', function () {
     })
 
     describe('with "caseSensitive" option', function () {
-      it('should not match paths case-sensitively by default', function (done) {
+      it('should not match paths case-sensitively by default', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.use('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo/bar')
-              .expect(200, 'saw GET /bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/bar')
-              .expect(200, 'saw GET /bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/BAR')
-              .expect(200, 'saw GET /BAR', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo/bar').expect(200, 'saw GET /bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/bar').expect(200, 'saw GET /bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/BAR').expect(200, 'saw GET /BAR', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should not match paths case-sensitively when false', function (done) {
+      it('should not match paths case-sensitively when false', function (t, done) {
         const router = new Router({ caseSensitive: false })
         const server = createServer(router)
 
         router.use('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo/bar')
-              .expect(200, 'saw GET /bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/bar')
-              .expect(200, 'saw GET /bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/BAR')
-              .expect(200, 'saw GET /BAR', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo/bar').expect(200, 'saw GET /bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/bar').expect(200, 'saw GET /bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/BAR').expect(200, 'saw GET /BAR', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should match paths case-sensitively when true', function (done) {
+      it('should match paths case-sensitively when true', function (t, done) {
         const router = new Router({ caseSensitive: true })
         const server = createServer(router)
 
         router.use('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo/bar')
-              .expect(200, 'saw GET /bar', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/bar')
-              .expect(404, cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/FOO/BAR')
-              .expect(404, cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo/bar').expect(200, 'saw GET /bar', cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/bar').expect(404, cb)
+            },
+            function (cb) {
+              request(server).get('/FOO/BAR').expect(404, cb)
+            }
+          ],
+          done
+        )
       })
     })
 
     describe('with "strict" option', function () {
-      it('should accept optional trailing slashes by default', function (done) {
+      it('should accept optional trailing slashes by default', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.use('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo')
-              .expect(200, 'saw GET /', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/foo/')
-              .expect(200, 'saw GET /', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo').expect(200, 'saw GET /', cb)
+            },
+            function (cb) {
+              request(server).get('/foo/').expect(200, 'saw GET /', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should accept optional trailing slashes when false', function (done) {
+      it('should accept optional trailing slashes when false', function (t, done) {
         const router = new Router({ strict: false })
         const server = createServer(router)
 
         router.use('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo')
-              .expect(200, 'saw GET /', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/foo/')
-              .expect(200, 'saw GET /', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo').expect(200, 'saw GET /', cb)
+            },
+            function (cb) {
+              request(server).get('/foo/').expect(200, 'saw GET /', cb)
+            }
+          ],
+          done
+        )
       })
 
-      it('should accept optional trailing slashes when true', function (done) {
+      it('should accept optional trailing slashes when true', function (t, done) {
         const router = new Router({ strict: true })
         const server = createServer(router)
 
         router.use('/foo', saw)
-        series([
-          function (cb) {
-            request(server)
-              .get('/foo')
-              .expect(200, 'saw GET /', cb)
-          },
-          function (cb) {
-            request(server)
-              .get('/foo/')
-              .expect(200, 'saw GET /', cb)
-          }
-        ], done)
+        series(
+          [
+            function (cb) {
+              request(server).get('/foo').expect(200, 'saw GET /', cb)
+            },
+            function (cb) {
+              request(server).get('/foo/').expect(200, 'saw GET /', cb)
+            }
+          ],
+          done
+        )
       })
     })
 
     describe('next("route")', function () {
-      it('should invoke next handler', function (done) {
+      it('should invoke next handler', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        router.use('/foo', function handle (req, res, next) {
+        router.use('/foo', function handle(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         })
 
         router.use('/foo', saw)
 
-        request(server)
-          .get('/foo')
-          .expect('x-next', 'route')
-          .expect(200, 'saw GET /', done)
+        request(server).get('/foo').expect('x-next', 'route').expect(200, 'saw GET /', done)
       })
 
-      it('should invoke next function', function (done) {
+      it('should invoke next function', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
-        function goNext (req, res, next) {
+        function goNext(req, res, next) {
           res.setHeader('x-next', 'route')
           next('route')
         }
@@ -1287,18 +1139,16 @@ describe('Router', function () {
     })
 
     describe('req.baseUrl', function () {
-      it('should contain the stripped path', function (done) {
+      it('should contain the stripped path', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.use('/foo', sawBase)
 
-        request(server)
-          .get('/foo/bar')
-          .expect(200, 'saw /foo', done)
+        request(server).get('/foo/bar').expect(200, 'saw /foo', done)
       })
 
-      it('should contain the stripped path for multiple levels', function (done) {
+      it('should contain the stripped path for multiple levels', function (t, done) {
         const router1 = new Router()
         const router2 = new Router()
         const server = createServer(router1)
@@ -1306,12 +1156,10 @@ describe('Router', function () {
         router1.use('/foo', router2)
         router2.use('/bar', sawBase)
 
-        request(server)
-          .get('/foo/bar/baz')
-          .expect(200, 'saw /foo/bar', done)
+        request(server).get('/foo/bar/baz').expect(200, 'saw /foo/bar', done)
       })
 
-      it('should contain the stripped path for multiple levels with regular expressions', function (done) {
+      it('should contain the stripped path for multiple levels with regular expressions', function (t, done) {
         const router1 = new Router()
         const router2 = new Router()
         const server = createServer(router1)
@@ -1319,12 +1167,10 @@ describe('Router', function () {
         router1.use(/^\/foo/, router2)
         router2.use(/^\/bar/, sawBase)
 
-        request(server)
-          .get('/foo/bar/baz')
-          .expect(200, 'saw /foo/bar', done)
+        request(server).get('/foo/bar/baz').expect(200, 'saw /foo/bar', done)
       })
 
-      it('should be altered correctly', function (done) {
+      it('should be altered correctly', function (t, done) {
         const router = new Router()
         const server = createServer(router)
         const sub1 = new Router()
@@ -1357,44 +1203,36 @@ describe('Router', function () {
     })
 
     describe('req.url', function () {
-      it('should strip path from req.url', function (done) {
+      it('should strip path from req.url', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.use('/foo', saw)
 
-        request(server)
-          .get('/foo/bar')
-          .expect(200, 'saw GET /bar', done)
+        request(server).get('/foo/bar').expect(200, 'saw GET /bar', done)
       })
 
-      it('should restore req.url after stripping', function (done) {
+      it('should restore req.url after stripping', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.use('/foo', setsaw(1))
         router.use(saw)
 
-        request(server)
-          .get('/foo/bar')
-          .expect('x-saw-1', 'GET /bar')
-          .expect(200, 'saw GET /foo/bar', done)
+        request(server).get('/foo/bar').expect('x-saw-1', 'GET /bar').expect(200, 'saw GET /foo/bar', done)
       })
 
-      it('should strip/restore with trailing stash', function (done) {
+      it('should strip/restore with trailing stash', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
         router.use('/foo', setsaw(1))
         router.use(saw)
 
-        request(server)
-          .get('/foo/')
-          .expect('x-saw-1', 'GET /')
-          .expect(200, 'saw GET /foo/', done)
+        request(server).get('/foo/').expect('x-saw-1', 'GET /').expect(200, 'saw GET /foo/', done)
       })
 
-      it('should restore a req.url rewritten inside the layer', function (done) {
+      it('should restore a req.url rewritten inside the layer', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
@@ -1404,12 +1242,10 @@ describe('Router', function () {
         })
         router.use(saw)
 
-        request(server)
-          .get('/foo')
-          .expect(200, 'saw GET /foo/bar', done)
+        request(server).get('/foo').expect(200, 'saw GET /foo/bar', done)
       })
 
-      it('should restore a req.url rewritten inside the layer when a query string was present', function (done) {
+      it('should restore a req.url rewritten inside the layer when a query string was present', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
@@ -1419,12 +1255,10 @@ describe('Router', function () {
         })
         router.use(saw)
 
-        request(server)
-          .get('/foo?fizz=buzz')
-          .expect(200, 'saw GET /foo/bar', done)
+        request(server).get('/foo?fizz=buzz').expect(200, 'saw GET /foo/bar', done)
       })
 
-      it('should restore a req.url rewritten inside the layer when the request had a trailing slash', function (done) {
+      it('should restore a req.url rewritten inside the layer when the request had a trailing slash', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
@@ -1434,12 +1268,10 @@ describe('Router', function () {
         })
         router.use(saw)
 
-        request(server)
-          .get('/foo/')
-          .expect(200, 'saw GET /foo/bar', done)
+        request(server).get('/foo/').expect(200, 'saw GET /foo/bar', done)
       })
 
-      it('should not add a slash when the layer only rewrites the query string', function (done) {
+      it('should not add a slash when the layer only rewrites the query string', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
@@ -1449,12 +1281,10 @@ describe('Router', function () {
         })
         router.use(saw)
 
-        request(server)
-          .get('/foo?fizz=buzz')
-          .expect(200, 'saw GET /foo?fizz=bar', done)
+        request(server).get('/foo?fizz=buzz').expect(200, 'saw GET /foo?fizz=bar', done)
       })
 
-      it('should keep the trailing slash when the layer only adds a query string', function (done) {
+      it('should keep the trailing slash when the layer only adds a query string', function (t, done) {
         const router = new Router()
         const server = createServer(router)
 
@@ -1464,15 +1294,13 @@ describe('Router', function () {
         })
         router.use(saw)
 
-        request(server)
-          .get('/foo/')
-          .expect(200, 'saw GET /foo/?fizz=buzz', done)
+        request(server).get('/foo/').expect(200, 'saw GET /foo/?fizz=buzz', done)
       })
     })
   })
 
   describe('request rewriting', function () {
-    it('should support altering req.method', function (done) {
+    it('should support altering req.method', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
@@ -1495,7 +1323,7 @@ describe('Router', function () {
         .expect(200, 'saw PUT /foo', done)
     })
 
-    it('should support altering req.url', function (done) {
+    it('should support altering req.url', function (t, done) {
       const router = new Router()
       const server = createServer(router)
 
@@ -1520,43 +1348,43 @@ describe('Router', function () {
   })
 })
 
-function helloWorld (req, res) {
+function helloWorld(req, res) {
   res.statusCode = 200
   res.setHeader('Content-Type', 'text/plain')
   res.end('hello, world')
 }
 
-function setsaw (num) {
+function setsaw(num) {
   const name = 'x-saw-' + String(num)
-  return function saw (req, res, next) {
+  return function saw(req, res, next) {
     res.setHeader(name, req.method + ' ' + req.url)
     next()
   }
 }
 
-function setsawBase (num) {
+function setsawBase(num) {
   const name = 'x-saw-base-' + String(num)
-  return function sawBase (req, res, next) {
+  return function sawBase(req, res, next) {
     res.setHeader(name, String(req.baseUrl))
     next()
   }
 }
 
-function saw (req, res) {
+function saw(req, res) {
   const msg = 'saw ' + req.method + ' ' + req.url
   res.statusCode = 200
   res.setHeader('Content-Type', 'text/plain')
   res.end(msg)
 }
 
-function sawError (err, req, res, next) {
+function sawError(err, req, res, next) {
   const msg = 'saw ' + err.name + ': ' + err.message
   res.statusCode = 200
   res.setHeader('Content-Type', 'text/plain')
   res.end(msg)
 }
 
-function sawBase (req, res) {
+function sawBase(req, res) {
   const msg = 'saw ' + req.baseUrl
   res.statusCode = 200
   res.setHeader('Content-Type', 'text/plain')

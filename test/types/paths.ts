@@ -37,10 +37,12 @@ router.get<{ id: string }>(['/users/:id', '/accounts/:id'], (req, res) => res.en
 
 const route = router.route(paths)
 expectTypeOf(route.path).toEqualTypeOf<typeof paths>()
-route.get((req, res) => {
-  expectTypeOf(req.params).toEqualTypeOf<Router.Params>()
-  res.end()
-}).post<{ id: string }>((req, res) => res.end(req.params.id))
+route
+  .get((req, res) => {
+    expectTypeOf(req.params).toEqualTypeOf<Router.Params>()
+    res.end()
+  })
+  .post<{ id: string }>((req, res) => res.end(req.params.id))
 expectTypeOf(new Route(paths).path).toEqualTypeOf<typeof paths>()
 expectTypeOf(new Router.Route(mixedPaths).path).toEqualTypeOf<typeof mixedPaths>()
 

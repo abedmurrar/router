@@ -1,3 +1,15 @@
+2.3.1-fork.0 / unreleased
+=========================
+
+  * Fork of router 2.3.0 at abedmurrar/router, with the same behaviour
+  * Strict TypeScript in `src/` (`index.ts` and `lib/*.ts`), compiled to CommonJS;
+    2.3.0's hand-written `index.d.ts` and `lib/route.d.ts` stay the published types
+  * `import` sees the same names as in 2.3.0 for every file (no `__esModule`)
+  * Requires Node.js 22 or newer
+  * Tests on `node:test`, plus a differential test against router 2.3.0
+    (directly and on real servers)
+  * CI: Node.js 22, 24 and 26 on Linux and Windows, 100% coverage
+
 2.3.0
 =====
 

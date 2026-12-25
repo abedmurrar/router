@@ -21,13 +21,19 @@ router.get<UserParams>('/users/:id', (req, res, next) => {
   req.params.id = 123
 })
 
-router.get<UserParams>('/users/:id', [(req, res, next) => {
-  expectTypeOf(req.params.id).toBeString()
-  next()
-}], (req, res) => {
-  expectTypeOf(req.params.id).toBeString()
-  res.end(req.params.id)
-})
+router.get<UserParams>(
+  '/users/:id',
+  [
+    (req, res, next) => {
+      expectTypeOf(req.params.id).toBeString()
+      next()
+    }
+  ],
+  (req, res) => {
+    expectTypeOf(req.params.id).toBeString()
+    res.end(req.params.id)
+  }
+)
 
 router.get<{ splat: string[] }>('/files/*splat', (req, res) => {
   expectTypeOf(req.params.splat).toEqualTypeOf<string[]>()

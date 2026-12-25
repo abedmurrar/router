@@ -1,6 +1,6 @@
 'use strict'
 
-const { it, describe } = require('mocha')
+const { it, describe } = require('node:test')
 const assert = require('node:assert')
 const Router = require('..')
 
@@ -56,7 +56,12 @@ describe('request-scoped matches', function () {
       { params: { slug: '2', child: 'b' }, url: '/detail/b', baseUrl: '/posts/2' },
       { params: { id: 1, tail: 'ALPHA', child: 'a' }, url: '/detail/a?q=1', baseUrl: '/users/1/alpha' }
     ])
-    assert.deepStrictEqual(callbacks, [['id', '1'], ['child', 'b'], ['tail', 'alpha'], ['child', 'a']])
+    assert.deepStrictEqual(callbacks, [
+      ['id', '1'],
+      ['child', 'b'],
+      ['tail', 'alpha'],
+      ['child', 'a']
+    ])
     assert.strictEqual(firstReq.params, parentParams)
     assert.strictEqual(firstReq.url, '/users/1/alpha/detail/a?q=1')
     assert.strictEqual(firstReq.baseUrl, undefined)
@@ -87,19 +92,24 @@ describe('request-scoped matches', function () {
     // Documents existing behaviour, which is not necessarily intended: the
     // callbacks run for the layer's own keys ('0', '1') but read the merged
     // params, so '0' receives the parent's value and '2' is never called.
-    assert.deepStrictEqual(callbacks, [['0', 'parent'], ['1', 'first']])
+    assert.deepStrictEqual(callbacks, [
+      ['0', 'parent'],
+      ['1', 'first']
+    ])
     assert.strictEqual(req.params, parentParams)
     assert.deepStrictEqual(parentParams, { 0: 'parent' })
   })
 })
 
-function dispatch (router, req) {
+function dispatch(router, req) {
   return new Promise(function (resolve, reject) {
-    router(req, {}, function (err) { err ? reject(err) : resolve() })
+    router(req, {}, function (err) {
+      err ? reject(err) : resolve()
+    })
   })
 }
 
-function freezeLayers (router) {
+function freezeLayers(router) {
   for (const layer of router.stack) {
     Object.freeze(layer)
     if (layer.route) layer.route.stack.forEach(Object.freeze)

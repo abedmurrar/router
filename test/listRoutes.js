@@ -1,4 +1,4 @@
-const { it, describe } = require('mocha')
+const { it, describe } = require('node:test')
 const Router = require('..')
 const utils = require('./support/utils')
 
@@ -43,10 +43,7 @@ describe('listRoutes', function () {
   it('should list all methods registered on a route', function () {
     const router = new Router()
 
-    router.route('/test')
-      .get(noop)
-      .post(noop)
-      .put(noop)
+    router.route('/test').get(noop).post(noop).put(noop)
 
     assert.deepStrictEqual(router.listRoutes(), [
       { path: '/test', methods: ['GET', 'POST', 'PUT', 'HEAD'], router: undefined }
@@ -58,9 +55,7 @@ describe('listRoutes', function () {
 
     router.route('/draft')
 
-    assert.deepStrictEqual(router.listRoutes(), [
-      { path: '/draft', methods: [], router: undefined }
-    ])
+    assert.deepStrictEqual(router.listRoutes(), [{ path: '/draft', methods: [], router: undefined }])
   })
 
   it('should list a wildcard for .all() routes', function () {
@@ -68,29 +63,17 @@ describe('listRoutes', function () {
 
     router.all('/test', noop)
 
-    assert.deepStrictEqual(router.listRoutes(), [
-      { path: '/test', methods: ['*'], router: undefined }
-    ])
+    assert.deepStrictEqual(router.listRoutes(), [{ path: '/test', methods: ['*'], router: undefined }])
   })
 
   it('should preserve registration order when combining .all() with verbs', function () {
     const router = new Router()
 
-    router.route('/users')
-      .all(noop)
-      .get(noop)
-      .post(noop)
+    router.route('/users').all(noop).get(noop).post(noop)
 
-    router.route('/posts')
-      .get(noop)
-      .post(noop)
-      .all(noop)
+    router.route('/posts').get(noop).post(noop).all(noop)
 
-    router.route('/explicit-head')
-      .head(noop)
-      .all(noop)
-      .get(noop)
-      .post(noop)
+    router.route('/explicit-head').head(noop).all(noop).get(noop).post(noop)
 
     assert.deepStrictEqual(router.listRoutes(), [
       { path: '/users', methods: ['*', 'GET', 'POST', 'HEAD'], router: undefined },
@@ -142,9 +125,7 @@ describe('listRoutes', function () {
     router.use('/admin', noop)
     router.get('/test', noop)
 
-    assert.deepStrictEqual(router.listRoutes(), [
-      { path: '/test', methods: ['GET', 'HEAD'], router: undefined }
-    ])
+    assert.deepStrictEqual(router.listRoutes(), [{ path: '/test', methods: ['GET', 'HEAD'], router: undefined }])
   })
 
   it('should flatten nested arrays of paths', function () {
@@ -167,15 +148,15 @@ describe('listRoutes', function () {
     router.get(paths, noop)
     paths.push('/b')
 
-    assert.deepStrictEqual(router.listRoutes(), [
-      { path: '/a', methods: ['GET', 'HEAD'], router: undefined }
-    ])
+    assert.deepStrictEqual(router.listRoutes(), [{ path: '/a', methods: ['GET', 'HEAD'], router: undefined }])
   })
 
   it('should not list middleware that merely has a listRoutes property', function () {
     const router = new Router()
 
-    function metrics (req, res, next) { next() }
+    function metrics(req, res, next) {
+      next()
+    }
     metrics.listRoutes = () => 'not routes'
 
     router.use('/status', metrics)
@@ -186,14 +167,14 @@ describe('listRoutes', function () {
   it('should list mounted routers that do not implement listRoutes', function () {
     const router = new Router()
 
-    function legacy (req, res, next) { next() }
+    function legacy(req, res, next) {
+      next()
+    }
     legacy.stack = []
 
     router.use('/legacy', legacy)
 
-    assert.deepStrictEqual(router.listRoutes(), [
-      { path: '/legacy', methods: undefined, router: legacy }
-    ])
+    assert.deepStrictEqual(router.listRoutes(), [{ path: '/legacy', methods: undefined, router: legacy }])
   })
 
   it('should expose mounted routers without recursing', function () {
@@ -209,9 +190,7 @@ describe('listRoutes', function () {
       { path: '/test', methods: ['GET', 'HEAD'], router: undefined }
     ])
 
-    assert.deepStrictEqual(inner.listRoutes(), [
-      { path: '/api', methods: ['GET', 'HEAD'], router: undefined }
-    ])
+    assert.deepStrictEqual(inner.listRoutes(), [{ path: '/api', methods: ['GET', 'HEAD'], router: undefined }])
   })
 
   it('should use the default path when mounting a router without a path', function () {
@@ -221,9 +200,7 @@ describe('listRoutes', function () {
     inner.get('/api', noop)
     router.use(inner)
 
-    assert.deepStrictEqual(router.listRoutes(), [
-      { path: '/', methods: undefined, router: inner }
-    ])
+    assert.deepStrictEqual(router.listRoutes(), [{ path: '/', methods: undefined, router: inner }])
   })
 
   it('should list routers mounted at a RegExp path', function () {
@@ -233,9 +210,7 @@ describe('listRoutes', function () {
     inner.get('/api', noop)
     router.use(/^\/page_([0-9]+)/, inner)
 
-    assert.deepStrictEqual(router.listRoutes(), [
-      { path: /^\/page_([0-9]+)/, methods: undefined, router: inner }
-    ])
+    assert.deepStrictEqual(router.listRoutes(), [{ path: /^\/page_([0-9]+)/, methods: undefined, router: inner }])
   })
 
   it('should list a mounted router once per path in an array', function () {
@@ -258,9 +233,7 @@ describe('listRoutes', function () {
     router.use('/inner', inner)
     inner.use('/loop', router)
 
-    assert.deepStrictEqual(router.listRoutes(), [
-      { path: '/inner', methods: undefined, router: inner }
-    ])
+    assert.deepStrictEqual(router.listRoutes(), [{ path: '/inner', methods: undefined, router: inner }])
 
     assert.deepStrictEqual(inner.listRoutes(), [
       { path: '/api', methods: ['GET', 'HEAD'], router: undefined },
@@ -269,4 +242,4 @@ describe('listRoutes', function () {
   })
 })
 
-function noop () {}
+function noop() {}

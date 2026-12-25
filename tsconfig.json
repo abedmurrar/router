@@ -1,12 +1,23 @@
 {
-  "extends": "@tsconfig/node18/tsconfig.json",
-  "include": ["index.d.ts", "lib/**/*.d.ts", "test/**/*.ts", "test/**/*.cts", "test/**/*.mts"],
-  "exclude": ["test/types/augmentation.ts"],
   "compilerOptions": {
-    "exactOptionalPropertyTypes": true,
+    "rootDir": "src",
+    "outDir": ".",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2024",
+    "lib": ["es2024"],
+    "types": ["node"],
+    "strict": true,
     "noUncheckedIndexedAccess": true,
-    "noEmit": true,
-    "skipLibCheck": false,
-    "types": ["node"]
-  }
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "removeComments": false,
+    "declaration": false,
+    "skipLibCheck": true
+  },
+  "include": ["src"],
+  "exclude": ["node_modules"]
 }
