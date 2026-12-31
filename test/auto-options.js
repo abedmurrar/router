@@ -1,3 +1,4 @@
+const assert = require('node:assert')
 const { it, describe } = require('node:test')
 const Router = require('..')
 const utils = require('./support/utils')
@@ -63,6 +64,25 @@ describe('OPTIONS', function () {
     router.options('/users', saw)
 
     request(server).options('/users').expect(200, 'saw OPTIONS /users', done)
+  })
+
+  // a client refuses both
+  it('should have no Content-Length with a Transfer-Encoding', function (t, done) {
+    const router = Router()
+    const server = createServer(function (req, res, next) {
+      res.setHeader('Transfer-Encoding', 'chunked')
+      router(req, res, next)
+    })
+
+    router.get('/users', saw)
+
+    request(server)
+      .options('/users')
+      .expect(function (res) {
+        assert.ok(!('content-length' in res.headers))
+      })
+      .expect('Allow', 'GET, HEAD')
+      .expect(200, 'GET, HEAD', done)
   })
 
   describe('when error occurs in respone handler', function () {
