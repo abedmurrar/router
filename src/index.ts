@@ -682,15 +682,24 @@ function processParams(
       return done()
     }
 
-    paramIndex = 0
-    key = keys[i++] as string
-    paramVal = req.params[key]
-    paramCallbacks = params[key] as Router.RequestParamHandler[]
-    paramCalled = called[key] as ParamCalled
+    // Not in router 2.3.0, where a parameter without a callback, or without a
+    // value, took the place of the one before in the state below. Then a
+    // callback that called next() again, or rejected after it, threw a
+    // TypeError that nothing could catch, and ended the process. So did one
+    // that did it after the request had left the router: no req.params by then
+    const name = keys[i++] as string
+    const value = req.params?.[name]
+    const callbacks = params[name]
 
-    if (paramVal === undefined || !paramCallbacks) {
+    if (value === undefined || !callbacks) {
       return param()
     }
+
+    paramIndex = 0
+    key = name
+    paramVal = value
+    paramCallbacks = callbacks
+    paramCalled = called[key] as ParamCalled
 
     // param previously called with same value or error occurred
     if (paramCalled && (paramCalled.match === paramVal || (paramCalled.error && paramCalled.error !== 'route'))) {
@@ -715,7 +724,7 @@ function processParams(
     const fn = paramCallbacks[paramIndex++]
 
     // store updated value
-    paramCalled.value = req.params[key]
+    paramCalled.value = req.params?.[key]
 
     if (err) {
       // store error

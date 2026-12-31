@@ -9,6 +9,10 @@
   * Tests on `node:test`, plus a differential test against router 2.3.0
     (directly and on real servers)
   * CI: Node.js 22, 24 and 26 on Linux and Windows, 100% coverage
+  * Fix: a `router.param()` callback that throws, rejects or calls `next()` again after
+    `next()` gives its error to the error handlers. It ended the process with a
+    `TypeError` when a later parameter of the route had no callback, or when the
+    request had left the router
 
 2.3.0
 =====
