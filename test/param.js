@@ -376,6 +376,52 @@ describe('Router', function () {
         )
       })
 
+      // both threw a TypeError that nothing could catch in router 2.3.0
+      it('should pass on an error after next(), with a later param that has no fn', function (t, done) {
+        const router = new Router()
+        const hits = []
+        router.param('user', async function (req, res, next) {
+          next()
+          await null
+          throw new Error('late')
+        })
+        router.get('/:user/:post', function (req) {
+          hits.push(req.params.post)
+        })
+        router.handle({ method: 'GET', url: '/7/42' }, {}, function (err) {
+          assert.strictEqual(err.message, 'late')
+          assert.deepStrictEqual(hits, ['42'])
+          done()
+        })
+      })
+
+      it('should take next() again once the request has left the router', async function () {
+        const router = new Router()
+        const left = []
+        let again
+        router.param('user', function (req, res, next) {
+          again = next
+          next(new Error('first'))
+        })
+        router.param('post', function (req, res, next) {
+          next()
+        })
+        router.use('/:user/:post', function (req, res, next) {
+          next()
+        })
+        const req = { method: 'GET', url: '/7/42' }
+        router.handle(req, {}, function (err) {
+          left.push(err && err.message)
+        })
+        for (const late of [undefined, new Error('late')]) {
+          await new Promise((resolve) => setImmediate(resolve))
+          assert.strictEqual(req.params, undefined)
+          again(late)
+        }
+        await new Promise((resolve) => setImmediate(resolve))
+        assert.deepStrictEqual(left, ['first', undefined, 'late'])
+      })
+
       it('should invoke fn if path value differs', function (t, done) {
         const router = new Router()
         const server = createServer(router)
