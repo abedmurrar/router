@@ -13,6 +13,8 @@
     `next()` gives its error to the error handlers. It ended the process with a
     `TypeError` when a later parameter of the route had no callback, or when the
     request had left the router
+  * Fix: the automatic answer to `OPTIONS` has no `Content-Length` when the response has
+    a `Transfer-Encoding`, because a client refuses both
 
 2.3.0
 =====
